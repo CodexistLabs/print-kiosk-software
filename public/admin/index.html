@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kiosk admin</title>
+  <link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+  <section id="view-login" class="center-view" hidden>
+    <form id="login-form" class="card narrow" novalidate>
+      <h1>Staff login</h1>
+      <label class="field"><span>Name</span><input id="login-name" autocomplete="username" maxlength="40" required></label>
+      <label class="field"><span>PIN</span><input id="login-pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" required></label>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <button class="btn primary block" type="submit">Log in</button>
+    </form>
+  </section>
+
+  <section id="view-setup" class="center-view" hidden>
+    <form id="setup-form" class="card narrow" novalidate>
+      <h1>Welcome</h1>
+      <p class="muted">Create the first admin account. You can add more staff later.</p>
+      <label class="field"><span>Your name</span><input id="setup-name" maxlength="40" required></label>
+      <label class="field"><span>Choose a PIN (4 to 8 digits)</span><input id="setup-pin" type="password" inputmode="numeric" maxlength="8" required></label>
+      <p id="setup-error" class="error" role="alert" hidden></p>
+      <button class="btn primary block" type="submit">Create admin</button>
+    </form>
+    <p id="setup-remote" class="card narrow" hidden>Setup must be done on the kiosk PC itself. Open <strong>/admin</strong> in a browser on that PC (address 127.0.0.1).</p>
+  </section>
+
+  <div id="view-app" hidden>
+    <header class="topbar">
+      <strong class="brand">Kiosk admin</strong>
+      <nav id="tabs" class="tabs" aria-label="Sections">
+        <button data-tab="sessions" class="tab">Sessions</button>
+        <button data-tab="orders" class="tab">Orders</button>
+        <button data-tab="prices" class="tab admin-only">Prices</button>
+        <button data-tab="settings" class="tab admin-only">Settings</button>
+        <button data-tab="staff" class="tab admin-only">Staff</button>
+      </nav>
+      <span id="who" class="muted"></span>
+      <a class="btn ghost" href="/" target="_blank" rel="noopener">Client screen</a>
+      <button id="logout" class="btn ghost">Log out</button>
+    </header>
+
+    <main>
+      <!-- Sessions -->
+      <section id="tab-sessions" class="tab-panel">
+        <div class="grid2">
+          <div class="card">
+            <h2>Current session</h2>
+            <div id="active-session"></div>
+            <form id="start-form" class="row">
+              <input id="session-label" placeholder="Client name or note (optional)" maxlength="80">
+              <button class="btn primary" type="submit">Start new session</button>
+            </form>
+            <p class="help">Start a session before each shoot. Every photo taken goes to the current session and shows on the client screen.</p>
+          </div>
+          <div class="card">
+            <h2>Import from SD card</h2>
+            <div class="row">
+              <label class="btn"><input id="import-files" type="file" accept=".jpg,.jpeg,image/jpeg" multiple hidden>Choose photos</label>
+              <label class="btn"><input id="import-folder" type="file" webkitdirectory multiple hidden>Choose folder</label>
+            </div>
+            <p id="import-status" class="muted"></p>
+            <p class="help">Use this if the camera was not tethered. Photos go into the current session. RAW files are skipped.</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="row spread"><h2>Unassigned photos</h2><button id="assign-all" class="btn">Move all to current session</button></div>
+          <p class="help">Photos taken while no session was open land here.</p>
+          <ul id="unassigned" class="thumbs"></ul>
+        </div>
+        <div class="card">
+          <h2>Recent sessions</h2>
+          <table class="table"><thead><tr><th>Code</th><th>Label</th><th>Photos</th><th>Started</th><th>Status</th></tr></thead><tbody id="session-rows"></tbody></table>
+        </div>
+      </section>
+
+      <!-- Orders -->
+      <section id="tab-orders" class="tab-panel" hidden>
+        <div class="card">
+          <div class="row">
+            <input id="order-search" type="search" placeholder="Search order number, name or phone" maxlength="40">
+            <select id="order-status">
+              <option value="">All statuses</option><option value="new">New</option><option value="printing">Printing</option>
+              <option value="ready">Ready</option><option value="collected">Collected</option><option value="cancelled">Cancelled</option>
+            </select>
+            <button id="order-refresh" class="btn">Refresh</button>
+          </div>
+          <table class="table clickable"><thead><tr><th>Order</th><th>Customer</th><th>Contact</th><th>Pickup</th><th>Total</th><th>Status</th><th>Saved to share</th></tr></thead><tbody id="order-rows"></tbody></table>
+        </div>
+        <div id="order-detail" class="card" hidden></div>
+      </section>
+
+      <!-- Prices -->
+      <section id="tab-prices" class="tab-panel" hidden>
+        <div class="card">
+          <div class="row spread"><h2>Prints</h2><label class="row tight">VAT % <input id="vat-rate" type="number" min="0" max="50" step="0.01" class="num"></label></div>
+          <p class="help">All prices include VAT. Clear a price to stop offering that size. Changes save as soon as you leave the box.</p>
+          <table class="table"><thead><tr><th>Size</th><th>Width x height (mm)</th><th>On sale</th><th>Price (R)</th></tr></thead><tbody id="standard-rows"></tbody></table>
+        </div>
+        <div class="card">
+          <h2>Large format</h2>
+          <p class="help">Each box is the price of that size on that material. Leave a box empty if you do not offer the combination.</p>
+          <div class="scroll"><table class="table"><thead id="lf-head"></thead><tbody id="lf-rows"></tbody></table></div>
+        </div>
+        <div class="grid2">
+          <form id="add-size" class="card">
+            <h2>Add a size</h2>
+            <div class="row wrap">
+              <input name="name" placeholder="Name, e.g. 20 x 20 cm" maxlength="60" required>
+              <input name="code" placeholder="Code, e.g. 20x20" maxlength="30" required>
+              <input name="widthMm" type="number" min="10" max="5000" placeholder="Width mm" class="num" required>
+              <input name="heightMm" type="number" min="10" max="5000" placeholder="Height mm" class="num" required>
+              <select name="category"><option value="standard">Print</option><option value="large_format">Large format</option></select>
+              <button class="btn primary" type="submit">Add</button>
+            </div>
+          </form>
+          <form id="add-material" class="card">
+            <h2>Add a material</h2>
+            <div class="row wrap">
+              <input name="name" placeholder="Name, e.g. Acrylic" maxlength="60" required>
+              <input name="code" placeholder="Code, e.g. acrylic" maxlength="30" required>
+              <input name="description" placeholder="Short description" maxlength="120">
+              <button class="btn primary" type="submit">Add</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- Settings -->
+      <section id="tab-settings" class="tab-panel" hidden>
+        <form id="settings-form" class="card">
+          <h2>Shop</h2>
+          <div class="form-grid">
+            <label class="field"><span>Shop name (on tickets)</span><input name="shop.name" maxlength="60"></label>
+            <label class="field"><span>Pickup from</span><input name="shop.pickupOpen" type="time"></label>
+            <label class="field"><span>Pickup until</span><input name="shop.pickupClose" type="time"></label>
+            <label class="field"><span>Days ahead clients can choose</span><input name="shop.pickupDays" type="number" min="1" max="60"></label>
+          </div>
+          <h2>Folders</h2>
+          <div class="form-grid">
+            <label class="field wide"><span>Network share for order zips</span><span class="row"><input name="export.sharePath" placeholder="\\SERVER\Orders"><button type="button" class="btn test-folder" data-for="export.sharePath">Test</button></span></label>
+            <label class="field wide"><span>SAi hot folder (HP Latex 110)</span><span class="row"><input name="sai.hotFolder" placeholder="\\SAI-PC\HotFolders\Latex110"><button type="button" class="btn test-folder" data-for="sai.hotFolder">Test</button></span></label>
+          </div>
+          <h2>Ticket printer</h2>
+          <label class="check"><input name="ticketPrinter.enabled" type="checkbox"> Print the ticket automatically when an order is placed</label>
+          <div class="form-grid">
+            <label class="field"><span>Printer address</span><input name="ticketPrinter.host" placeholder="192.168.1.50"></label>
+            <label class="field"><span>Port</span><input name="ticketPrinter.port" type="number" min="1" max="65535"></label>
+            <label class="field"><span>Copies</span><input name="ticketPrinter.copies" type="number" min="1" max="5"></label>
+          </div>
+          <h2>Photo printer (Konica Minolta C558)</h2>
+          <label class="check"><input name="photoPrinter.enabled" type="checkbox"> Allow staff to send prints from the order screen</label>
+          <div class="form-grid">
+            <label class="field"><span>Printer address</span><input name="photoPrinter.host" placeholder="192.168.1.50"></label>
+            <label class="field"><span>Port</span><input name="photoPrinter.port" type="number" min="1" max="65535"></label>
+          </div>
+          <h2>Print quality</h2>
+          <div class="form-grid">
+            <label class="field"><span>Prints DPI</span><input name="render.standardDpi" type="number" min="72" max="600"></label>
+            <label class="field"><span>Large format DPI</span><input name="render.largeFormatDpi" type="number" min="72" max="600"></label>
+          </div>
+          <p class="help">The C558 needs PDF direct print switched on. Usually port 9100. The kiosk PC's Windows account needs write access to both folders.</p>
+          <p id="settings-status" class="muted"></p>
+          <button class="btn primary" type="submit">Save settings</button>
+        </form>
+      </section>
+
+      <!-- Staff -->
+      <section id="tab-staff" class="tab-panel" hidden>
+        <div class="card">
+          <h2>Staff</h2>
+          <table class="table"><thead><tr><th>Name</th><th>Role</th><th>Active</th><th></th></tr></thead><tbody id="staff-rows"></tbody></table>
+        </div>
+        <form id="add-staff" class="card">
+          <h2>Add staff</h2>
+          <div class="row wrap">
+            <input name="name" placeholder="Name" maxlength="40" required>
+            <input name="pin" type="password" inputmode="numeric" maxlength="8" placeholder="PIN (4 to 8 digits)" required>
+            <select name="role"><option value="staff">Staff</option><option value="admin">Admin</option></select>
+            <button class="btn primary" type="submit">Add</button>
+          </div>
+          <p class="help">Staff can run sessions and orders. Admins can also change prices, settings and staff.</p>
+        </form>
+      </section>
+    </main>
+    <p id="toast" class="toast" role="status" hidden></p>
+  </div>
+
+  <script src="/admin/admin.js" type="module"></script>
+</body>
+</html>

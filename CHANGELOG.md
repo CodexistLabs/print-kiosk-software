@@ -2,6 +2,27 @@
 
 All notable changes to this project are documented here. Versions follow semantic versioning.
 
+## [0.4.0] - 2026-12-12
+
+### Added
+- Staff admin screen at `/admin`: Sessions, Orders, Prices, Settings and Staff tabs, touch friendly.
+- Staff PIN login (4 to 8 digits, no repeats or sequences), scrypt hashed, 12-hour HttpOnly SameSite=Strict session cookie, lockout for 5 minutes after 5 wrong PINs plus a per-IP throttle.
+- Roles: admin (prices, settings, staff) and staff (sessions, orders, printing). The last active admin cannot be removed or demoted.
+- First admin setup, allowed only from the kiosk PC itself (loopback).
+- Price editor: VAT rate, standard print prices, large-format size by material matrix, add or rename sizes and materials, hide items from the client screen.
+- Order list with search (order number, name, phone) and status filter; order detail with thumbnails; status flow new, printing, ready, collected, cancelled.
+- Send standard prints to the Konica Minolta C558 from the order screen (staff release), as a PDF at exact print size with one page per copy.
+- Settings screen for shop details, pickup hours, print resolution, network share, SAi hot folder, ticket printer and photo printer, with a write test for folders. Changes apply live without a restart.
+- SD card import from the admin screen (pick files or a whole folder), with duplicate detection.
+- Config: `photoPrinter` section.
+
+### Changed
+- Staff API now uses the PIN session cookie plus an `X-Kiosk-Request: 1` header on every change (CSRF protection). `KIOSK_STAFF_TOKEN` is now optional and only for automation.
+- Photos from closed sessions are only served to signed-in staff.
+
+### Fixed
+- Changelog headings for 0.1.0 and 0.2.0.
+
 ## [0.3.0] - 2026-12-12
 
 ### Added
@@ -15,7 +36,7 @@ All notable changes to this project are documented here. Versions follow semanti
 - Exports interrupted by a restart resume on start-up.
 - Config: `shop`, `render`, `export.sharePath`, `sai.hotFolder`, `ticketPrinter`.
 
- - 2026-12-12
+## [0.2.0] - 2026-12-12
 
 ### Added
 - Catalog tables for print sizes, substrates and a VAT-inclusive ZAR price matrix, with placeholder data (jumbo to A3 on photo paper; A2 to 100 x 150 cm on photo paper, canvas, glass, metal, textured wallpaper and vinyl).
@@ -25,7 +46,7 @@ All notable changes to this project are documented here. Versions follow semanti
 - `GET /api/catalog` and `POST /api/quote`; `?filter=` on preview and thumbnail URLs.
 - Touch client screen: photo editor with print-shaped preview, filter strip, prints and large format tabs, material and size pickers with prices, fill or white-border fit, quantity stepper, basket with live total incl. VAT. Basket survives a refresh and resets for each new session. Portrait layout for tablets.
 
- - 2026-12-12
+## [0.1.0] - 2026-12-12
 
 ### Added
 - Project foundation: Node LTS, ES modules, built-in `node:sqlite` with migrations, config file plus environment overrides.

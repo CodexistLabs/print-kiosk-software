@@ -13,6 +13,7 @@ const DEFAULTS = Object.freeze({
   export: { sharePath: '' },
   sai: { hotFolder: '' },
   ticketPrinter: { enabled: false, host: '', port: 9100, copies: 1 },
+  photoPrinter: { enabled: false, host: '', port: 9100 },
 });
 
 function isPlainObject(v) {
@@ -75,6 +76,14 @@ export function validateConfig(cfg) {
   if (cfg.ticketPrinter.enabled) assertString('ticketPrinter.host', cfg.ticketPrinter.host);
   assertInt('ticketPrinter.port', cfg.ticketPrinter.port, 1, 65535);
   assertInt('ticketPrinter.copies', cfg.ticketPrinter.copies, 1, 5);
+  if (typeof cfg.photoPrinter.enabled !== 'boolean') throw new Error('Config "photoPrinter.enabled" must be true or false');
+  assertOptionalString('photoPrinter.host', cfg.photoPrinter.host);
+  if (cfg.photoPrinter.enabled) assertString('photoPrinter.host', cfg.photoPrinter.host);
+  assertInt('photoPrinter.port', cfg.photoPrinter.port, 1, 65535);
+  for (const key of ['ticketPrinter.host', 'photoPrinter.host']) {
+    const [section, k] = key.split('.');
+    if (cfg[section][k] && !/^[A-Za-z0-9.-]{1,253}$/.test(cfg[section][k])) throw new Error(`Config "${key}" must be a host name or IP address`);
+  }
   return cfg;
 }
 

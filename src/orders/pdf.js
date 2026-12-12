@@ -79,3 +79,46 @@ export function buildPdf(pages) {
   out += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(out, 'latin1');
 }
+
+// One page per image, each page exactly the print size. jpeg buffers are embedded as-is (DCTDecode).
+// pages: [{ jpeg: Buffer, pxWidth, pxHeight, widthPt, heightPt, copies }]
+export function buildImagePdf(pages) {
+  const parts = [];
+  const objects = [];
+  const add = (body) => objects.push(body) && objects.length;
+  const catalogId = add(null);
+  const pagesId = add(null);
+  const kids = [];
+
+  pages.forEach((pg, i) => {
+    const imgId = add({ stream: pg.jpeg, dict: `<< /Type /XObject /Subtype /Image /Width ${pg.pxWidth} /Height ${pg.pxHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.jpeg.length} >>` });
+    const draw = Buffer.from(`q ${pg.widthPt.toFixed(2)} 0 0 ${pg.heightPt.toFixed(2)} 0 0 cm /Im${i} Do Q`, 'latin1');
+    const contentId = add({ stream: draw, dict: `<< /Length ${draw.length} >>` });
+    for (let c = 0; c < pg.copies; c += 1) {
+      kids.push(add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${pg.widthPt.toFixed(2)} ${pg.heightPt.toFixed(2)}] /Resources << /XObject << /Im${i} ${imgId} 0 R >> >> /Contents ${contentId} 0 R >>`));
+    }
+  });
+  objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
+  objects[pagesId - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`;
+
+  let size = 0;
+  const push = (b) => { parts.push(b); size += b.length; };
+  push(Buffer.from('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n', 'latin1'));
+  const offsets = [];
+  objects.forEach((body, i) => {
+    offsets.push(size);
+    if (typeof body === 'string') {
+      push(Buffer.from(`${i + 1} 0 obj\n${body}\nendobj\n`, 'latin1'));
+    } else {
+      push(Buffer.from(`${i + 1} 0 obj\n${body.dict}\nstream\n`, 'latin1'));
+      push(body.stream);
+      push(Buffer.from('\nendstream\nendobj\n', 'latin1'));
+    }
+  });
+  const xref = size;
+  let tail = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const o of offsets) tail += `${String(o).padStart(10, '0')} 00000 n \n`;
+  tail += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  push(Buffer.from(tail, 'latin1'));
+  return Buffer.concat(parts);
+}

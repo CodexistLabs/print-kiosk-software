@@ -4,7 +4,7 @@ In-studio photo print kiosk by Codexist Labs. Runs on a dedicated Windows PC in 
 
 ## Status
 
-Version 0.3.0 covers chunks 1 to 3: capture sessions and hot folder ingest; the client gallery with filters, print sizes, large format materials and live pricing; and checkout with order numbers, print-ready files, a zip on the network share, the SAi hot folder and the order ticket. See [ROADMAP.md](ROADMAP.md) for what comes next.
+Version 0.4.0 covers chunks 1 to 4: capture sessions and hot folder ingest; the client gallery with filters, print sizes, large format materials and live pricing; checkout with order numbers, print-ready files, a zip on the network share, the SAi hot folder and the order ticket; and the staff admin screen with PIN login, prices, orders, settings, SD card import and photo printing. See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## How capture works
 
@@ -23,11 +23,14 @@ Version 0.3.0 covers chunks 1 to 3: capture sessions and hot folder ingest; the 
 ```bash
 npm install
 copy config\kiosk.config.example.json config\kiosk.config.json   # then edit paths
-copy .env.example .env                                           # then set KIOSK_STAFF_TOKEN
 npm start
 ```
 
-Open `http://127.0.0.1:8080` for the client screen.
+Open `http://127.0.0.1:8080` for the client screen and `http://127.0.0.1:8080/admin` for staff.
+
+### First admin
+
+On first start there are no staff accounts. Open `/admin` **on the kiosk PC itself** and create the first admin with a name and PIN. This step is refused from any other device on the network. The admin can then add staff from the Staff tab.
 
 To let a tablet on the shop Wi-Fi reach the kiosk, set `server.host` to `0.0.0.0` and allow the port in Windows Firewall for the private network only.
 
@@ -41,21 +44,23 @@ To let a tablet on the shop Wi-Fi reach the kiosk, set `server.host` to `0.0.0.0
 | `ingest.stableChecks` / `ingest.stableIntervalMs` | `3` / `500` | How long a file must stay unchanged before import |
 | `ingest.maxFileBytes` | 100 MB | Larger files are quarantined |
 | `images.previewLongEdge` / `images.thumbLongEdge` | `1600` / `400` | Preview and thumbnail sizes |
-
 | `shop.name` / `shop.timeZone` | `Instant Print` / `Africa/Johannesburg` | Shown on tickets |
 | `shop.pickupOpen` / `shop.pickupClose` / `shop.pickupDays` | `08:00` / `17:00` / `7` | Pickup slots offered at checkout |
 | `render.standardDpi` / `render.largeFormatDpi` | `300` / `150` | Resolution of print files |
 | `export.sharePath` | empty | Network share for order zips, e.g. `\\SERVER\Orders`. Empty keeps zips in `dataDir/outbox` |
 | `sai.hotFolder` | empty | SAi hot folder for large-format files |
 | `ticketPrinter.enabled` / `host` / `port` / `copies` | `false` / empty / `9100` / `1` | Direct ticket printing to the C558 |
+| `photoPrinter.enabled` / `host` / `port` | `false` / empty / `9100` | Send standard prints to the C558 from the order screen |
 
-The Windows account running the kiosk needs write access to the network share and the SAi hot folder. For direct ticket printing, enable PDF direct print on the C558.
+Shop, pickup, render, share, SAi and printer settings can also be changed in Admin > Settings. Those changes are stored in the database and override the config file. Paths for the database and photo library can only be set in the config file.
 
-Environment variables: `KIOSK_STAFF_TOKEN` (required for staff API), `KIOSK_CONFIG`, `KIOSK_HOST`, `KIOSK_PORT`.
+The Windows account running the kiosk needs write access to the network share and the SAi hot folder. For direct printing, enable PDF direct print on the C558.
+
+Environment variables: `KIOSK_CONFIG`, `KIOSK_HOST`, `KIOSK_PORT`, and optionally `KIOSK_STAFF_TOKEN` (an admin bearer token for automation only; leave empty if unused).
 
 ## Catalog and prices
 
-On first start the kiosk creates a placeholder catalog with example prices. All prices are ZAR, VAT inclusive (15%). Staff will edit them in the admin screen (chunk 4); until then they live in the `products`, `substrates` and `prices` tables.
+On first start the kiosk creates a placeholder catalog with example prices. All prices are ZAR, VAT inclusive (15%). Admins edit sizes, materials, prices and the VAT rate in Admin > Prices; changes show on the client screen straight away.
 
 ## API
 
@@ -67,16 +72,28 @@ Client screen, no login. Only photos from the active session are visible.
 - `POST /api/quote` with `{ "items": [{ "photoId", "productId", "substrateId", "quantity", "filter", "fit" }] }`
 - `POST /api/orders` with `{ "requestId", "customer": { "name", "phone", "pickupAt" }, "items": [...] }`
 
-Staff, `Authorization: Bearer <KIOSK_STAFF_TOKEN>`:
+Staff auth:
 
-- `GET /api/staff/sessions`
-- `POST /api/staff/sessions` with `{ "label": "Smith family" }`
-- `POST /api/staff/sessions/:id/close`
-- `GET /api/staff/sessions/:id/photos` (use `unassigned` as the id for loose photos)
-- `POST /api/staff/photos/:id/assign` with `{ "sessionId": 3 }`
-- `GET /api/staff/orders`, `GET /api/staff/orders/:id`
-- `GET /api/staff/orders/:id/ticket.pdf`
-- `POST /api/staff/orders/:id/retry-export`, `POST /api/staff/orders/:id/print-ticket`
+- `GET /api/staff/setup`, `POST /api/staff/setup` with `{ "name", "pin" }` (first admin, loopback only)
+- `POST /api/staff/login` with `{ "name", "pin" }` sets the `kiosk_staff` cookie; `POST /api/staff/logout`
+
+Every staff and admin call needs the session cookie. Calls that change data also need the header `X-Kiosk-Request: 1`.
+
+Staff:
+
+- `GET /api/staff/me`
+- `GET /api/staff/sessions`, `POST /api/staff/sessions` with `{ "label" }`, `POST /api/staff/sessions/:id/close`
+- `GET /api/staff/sessions/:id/photos` (use `unassigned` for loose photos), `POST /api/staff/photos/:id/assign` with `{ "sessionId" }`
+- `POST /api/staff/import?name=IMG_0001.JPG` with a raw `image/jpeg` body (SD card import)
+- `GET /api/staff/orders?q=&status=`, `GET /api/staff/orders/:id`, `GET /api/staff/orders/:id/ticket.pdf`
+- `POST /api/staff/orders/:id/status` with `{ "status" }`, `/retry-export`, `/print-ticket`, `/print-prints`
+
+Admin:
+
+- `GET /api/admin/settings`, `PUT /api/admin/settings`, `POST /api/admin/settings/test-folder`
+- `GET /api/admin/catalog`, `POST`/`PUT /api/admin/products[/:id]`, `POST`/`PUT /api/admin/substrates[/:id]`
+- `PUT /api/admin/prices` with `{ "productId", "substrateId", "priceCents" }` (`null` removes the price), `PUT /api/admin/vat`
+- `GET /api/admin/users`, `POST /api/admin/users`, `PUT /api/admin/users/:id`, `PUT /api/admin/users/:id/pin`
 
 ## Order output
 
@@ -84,7 +101,7 @@ Each order produces `<order>.zip` on the network share containing `prints/`, `la
 
 ## Styling
 
-The client screen uses CSS custom properties in `public/styles.css` (`--kiosk-bg`, `--kiosk-accent`, and others). Override them to match the studio brand.
+The client screen uses CSS custom properties in `public/styles.css` (`--kiosk-bg`, `--kiosk-accent`, and others) and the admin screen in `public/admin/admin.css`. Override them to match the studio brand.
 
 ## Tests
 

@@ -24,12 +24,34 @@ export function createOrderService({ db, pricing, catalog, photos }) {
     pendingExports: db.prepare("SELECT id FROM orders WHERE export_status IN ('pending', 'processing') ORDER BY id"),
     list: db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT ?'),
     markTicket: db.prepare('UPDATE orders SET ticket_printed = 1 WHERE id = ?'),
+    setStatus: db.prepare('UPDATE orders SET status = ? WHERE id = ?'),
+    byStatus: db.prepare('SELECT * FROM orders WHERE status = ? ORDER BY id DESC LIMIT ?'),
+    search: db.prepare(`SELECT * FROM orders WHERE order_number LIKE ? ESCAPE '\\' OR customer_name LIKE ? ESCAPE '\\' OR contact_number LIKE ? ESCAPE '\\'
+                        ORDER BY id DESC LIMIT ?`),
   };
+
+  const STATUSES = ['new', 'printing', 'ready', 'collected', 'cancelled'];
 
   return {
     get: (id) => q.byId.get(id) ?? null,
     lines: (orderId) => q.lines.all(orderId),
-    list: (limit = 50) => q.list.all(Math.min(Math.max(limit, 1), 200)),
+    list(limit = 50, { status, search } = {}) {
+      const n = Math.min(Math.max(limit, 1), 200);
+      if (typeof search === 'string' && search.trim()) {
+        const like = `%${search.trim().slice(0, 40).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+        return q.search.all(like, like, like, n);
+      }
+      if (status) {
+        if (!STATUSES.includes(status)) throw new CheckoutError('Unknown status');
+        return q.byStatus.all(status, n);
+      }
+      return q.list.all(n);
+    },
+    setStatus(id, status) {
+      if (!STATUSES.includes(status)) throw new CheckoutError('Unknown status');
+      if (q.setStatus.run(status, id).changes === 0) throw Object.assign(new CheckoutError('Order not found'), { status: 404 });
+      return q.byId.get(id);
+    },
     pendingExportIds: () => q.pendingExports.all().map((r) => r.id),
     setExport(id, status, { error = null, path = null } = {}) {
       q.setExport.run(status, error, path, id);

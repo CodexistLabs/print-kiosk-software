@@ -1,6 +1,4 @@
 // Small HTTP helpers: security headers, JSON IO, staff auth.
-import crypto from 'node:crypto';
-
 const MAX_JSON_BYTES = 16 * 1024;
 
 export class HttpError extends Error {
@@ -50,21 +48,13 @@ export async function readJson(req, maxBytes = MAX_JSON_BYTES) {
   }
 }
 
+export function intField(body, key) {
+  const v = body?.[key];
+  if (!Number.isInteger(v) || v < 1) throw new HttpError(400, `${key} is invalid`);
+  return v;
+}
+
 export function parseId(value) {
   if (!/^[1-9]\d{0,15}$/.test(value ?? '')) throw new HttpError(400, 'Invalid id');
   return Number(value);
-}
-
-function digest(value) {
-  return crypto.createHash('sha256').update(value).digest();
-}
-
-// Constant-time bearer token check. Staff routes are disabled when no token is configured.
-export function requireStaff(req, staffToken) {
-  if (!staffToken) throw new HttpError(503, 'Staff access is not configured');
-  const header = req.headers.authorization ?? '';
-  const match = /^Bearer\s+(.+)$/i.exec(header);
-  if (!match || !crypto.timingSafeEqual(digest(match[1]), digest(staffToken))) {
-    throw new HttpError(401, 'Unauthorised');
-  }
 }
