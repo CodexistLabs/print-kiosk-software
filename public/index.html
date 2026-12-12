@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Instant Print Kiosk</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -10,11 +10,83 @@
   <header class="topbar">
     <h1>Your photos</h1>
     <p id="session-info" class="muted">Waiting for a session to start</p>
+    <button id="basket-toggle" class="btn btn-ghost basket-toggle" type="button" aria-controls="basket">
+      Order <span id="basket-count" class="pill">0</span>
+    </button>
   </header>
-  <main>
-    <p id="empty" class="empty">Photos appear here as soon as they are taken.</p>
-    <ul id="grid" class="grid" aria-live="polite"></ul>
-  </main>
-  <script src="/app.js" type="module"></script>
+
+  <div class="layout">
+    <main class="gallery-wrap">
+      <p id="empty" class="empty">Photos appear here as soon as they are taken.</p>
+      <ul id="grid" class="grid" aria-live="polite"></ul>
+    </main>
+
+    <aside id="basket" class="basket" aria-label="Your order">
+      <h2>Your order</h2>
+      <p id="basket-empty" class="muted">Tap a photo to choose a print size.</p>
+      <ul id="basket-lines" class="basket-lines"></ul>
+      <dl class="totals">
+        <div><dt>Items</dt><dd id="total-items">0</dd></div>
+        <div><dt>Includes VAT</dt><dd id="total-vat">R 0,00</dd></div>
+        <div class="grand"><dt>Total</dt><dd id="total-amount">R 0,00</dd></div>
+      </dl>
+      <p id="quote-error" class="error" hidden></p>
+      <p class="muted small">Pay at the counter once your order is complete.</p>
+    </aside>
+  </div>
+
+  <dialog id="editor" class="editor" aria-labelledby="editor-title">
+    <div class="editor-body">
+      <section class="editor-preview">
+        <div id="frame" class="frame"><img id="preview-img" alt="Selected photo"></div>
+        <p id="frame-caption" class="muted small"></p>
+      </section>
+
+      <section class="editor-controls">
+        <div class="editor-head">
+          <h2 id="editor-title">Choose your print</h2>
+          <button id="editor-close" class="btn btn-ghost" type="button" aria-label="Close">Close</button>
+        </div>
+
+        <h3>Filter</h3>
+        <div id="filters" class="chips filters" role="radiogroup" aria-label="Filter"></div>
+
+        <div class="tabs" role="tablist">
+          <button id="tab-standard" class="tab" role="tab" type="button" data-category="standard">Prints</button>
+          <button id="tab-large" class="tab" role="tab" type="button" data-category="large_format">Large format</button>
+        </div>
+
+        <div id="substrate-group" hidden>
+          <h3>Material</h3>
+          <div id="substrates" class="chips" role="radiogroup" aria-label="Material"></div>
+        </div>
+
+        <h3>Size</h3>
+        <div id="sizes" class="sizes" role="radiogroup" aria-label="Size"></div>
+
+        <h3>Fit</h3>
+        <div id="fits" class="chips" role="radiogroup" aria-label="Fit">
+          <button type="button" class="chip" data-fit="fill" role="radio">Fill (crop edges)</button>
+          <button type="button" class="chip" data-fit="fit" role="radio">Whole photo (white border)</button>
+        </div>
+
+        <h3>Quantity</h3>
+        <div class="stepper">
+          <button id="qty-minus" class="btn step" type="button" aria-label="Less">-</button>
+          <output id="qty" aria-live="polite">1</output>
+          <button id="qty-plus" class="btn step" type="button" aria-label="More">+</button>
+        </div>
+
+        <p id="lowres" class="warning" hidden>This photo may look soft at this size. Ask staff for advice.</p>
+
+        <div class="editor-foot">
+          <p class="line-price"><span class="muted">Price</span> <strong id="line-price">R 0,00</strong></p>
+          <button id="add-to-order" class="btn btn-primary" type="button">Add to order</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <script src="/js/app.js" type="module"></script>
 </body>
 </html>

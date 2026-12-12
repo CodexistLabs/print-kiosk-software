@@ -2,7 +2,10 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { FILTERS, isFilter } from '../images/filters.js';
+import { renderFiltered } from '../images/filtered-cache.js';
 import { libraryPaths } from '../ingest/importer.js';
+import { QuoteError } from '../services/pricing.js';
 import { SessionError } from '../services/sessions.js';
 import { HttpError, parseId, readJson, requireStaff, sendJson, setSecurityHeaders } from './http-utils.js';
 
@@ -25,7 +28,7 @@ function publicSession(s) {
   return s && { id: s.id, code: s.code, label: s.label, status: s.status, createdAt: s.created_at, closedAt: s.closed_at, photoCount: s.photo_count };
 }
 
-export function createApp({ config, sessions, photos, ingestEvents, logger = console }) {
+export function createApp({ config, sessions, photos, catalog, pricing, ingestEvents, logger = console }) {
   const dirs = libraryPaths(config.paths.dataDir);
   const sseClients = new Set();
 
@@ -41,14 +44,16 @@ export function createApp({ config, sessions, photos, ingestEvents, logger = con
     broadcast('photo', publicPhoto(photo));
   });
 
-  function serveMedia(req, res, kind, idRaw) {
+  async function serveMedia(req, res, kind, idRaw, filter) {
+    if (!isFilter(filter)) throw new HttpError(400, 'Invalid filter');
     const photo = photos.get(parseId(idRaw));
     if (!photo) throw new HttpError(404, 'Not found');
     const active = sessions.getActive();
     // Client screen can only see the active session. Staff can see anything.
     if (!active || photo.session_id !== active.id) requireStaff(req, config.staffToken);
 
-    const file = path.join(kind === 'thumbs' ? dirs.thumbs : dirs.previews, photo.stored_name);
+    const source = path.join(kind === 'thumbs' ? dirs.thumbs : dirs.previews, photo.stored_name);
+    const file = filter === 'none' ? source : await renderFiltered({ dirs, kind, filter, storedName: photo.stored_name, source });
     const stream = fs.createReadStream(file);
     stream.on('open', () => {
       res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' });
@@ -110,7 +115,17 @@ export function createApp({ config, sessions, photos, ingestEvents, logger = con
       });
     }
     if (m === 'GET' && p === '/api/events') return openEventStream(req, res);
-    if (m === 'GET' && (match = /^\/media\/(thumbs|previews)\/([^/]+)$/.exec(p))) return serveMedia(req, res, match[1], match[2]);
+    if (m === 'GET' && (match = /^\/media\/(thumbs|previews)\/([^/]+)$/.exec(p))) return serveMedia(req, res, match[1], match[2], url.searchParams.get('filter') ?? 'none');
+
+    if (m === 'GET' && p === '/api/catalog') {
+      return sendJson(res, 200, { ...catalog.publicCatalog(), filters: FILTERS });
+    }
+    if (m === 'POST' && p === '/api/quote') {
+      const active = sessions.getActive();
+      if (!active) throw new HttpError(409, 'No active session');
+      const body = await readJson(req, 64 * 1024);
+      return sendJson(res, 200, { quote: pricing.quote(body.items, { sessionId: active.id }) });
+    }
 
     // Staff API.
     if (p.startsWith('/api/staff/')) {
@@ -158,7 +173,7 @@ export function createApp({ config, sessions, photos, ingestEvents, logger = con
     try {
       await route(req, res);
     } catch (err) {
-      const status = err instanceof HttpError || err instanceof SessionError ? err.status : 500;
+      const status = err instanceof HttpError || err instanceof SessionError || err instanceof QuoteError ? err.status : 500;
       if (status === 500) logger.error?.(`[http] ${req.method} ${req.url}: ${err.stack ?? err}`);
       // Never leak internals to clients.
       if (!res.headersSent) sendJson(res, status, { error: status === 500 ? 'Internal error' : err.message });

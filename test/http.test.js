@@ -15,7 +15,7 @@ const staff = { Authorization: 'Bearer test-token', 'Content-Type': 'application
 before(async () => {
   env = await makeEnv();
   importFile = createImporter({ config: env.config, photos: env.photos, sessions: env.sessions, logger: silentLogger });
-  server = createApp({ config: env.config, sessions: env.sessions, photos: env.photos, logger: silentLogger });
+  server = createApp({ config: env.config, sessions: env.sessions, photos: env.photos, catalog: env.catalog, pricing: env.pricing, logger: silentLogger });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -93,4 +93,35 @@ test('static client page is served', async () => {
   const res = await fetch(`${base}/`);
   assert.equal(res.status, 200);
   assert.match(await res.text(), /Instant Print Kiosk/);
+});
+
+test('catalog and quote endpoints', async () => {
+  const cat = await (await fetch(`${base}/api/catalog`)).json();
+  assert.ok(cat.products.length > 0);
+  assert.ok(cat.filters.some((f) => f.code === 'sepia'));
+
+  const { session } = await (await fetch(`${base}/api/staff/sessions`, { method: 'POST', headers: staff, body: '{}' })).json();
+  const photo = await drop('quote.jpg');
+  const a4 = cat.products.find((p) => p.code === 'a4');
+  const res = await fetch(`${base}/api/quote`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: [{ photoId: photo.id, productId: a4.id, substrateId: a4.prices[0].substrateId, quantity: 2 }] }),
+  });
+  assert.equal(res.status, 200);
+  const { quote } = await res.json();
+  assert.equal(quote.totalCents, a4.prices[0].priceCents * 2);
+
+  const bad = await fetch(`${base}/api/quote`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ items: [{ photoId: photo.id }] }) });
+  assert.equal(bad.status, 400);
+  assert.ok(session.id);
+});
+
+test('filtered previews are rendered and cached; bad filters rejected', async () => {
+  const { photos: [photo] } = await (await fetch(`${base}/api/gallery`)).json();
+  const first = await fetch(`${base}${photo.previewUrl}?filter=sepia`);
+  assert.equal(first.status, 200);
+  assert.equal(first.headers.get('content-type'), 'image/jpeg');
+  const again = await fetch(`${base}${photo.thumbUrl}?filter=sepia`);
+  assert.equal(again.status, 200);
+  assert.equal((await fetch(`${base}${photo.previewUrl}?filter=../../x`)).status, 400);
 });

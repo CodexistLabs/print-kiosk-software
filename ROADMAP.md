@@ -1,6 +1,6 @@
 # Roadmap
 
-## Chunk 2: client gallery and pricing (0.2.0)
+## Chunk 2: client gallery and pricing (0.2.0) - done
 - Touch-first gallery for tablet, full-screen preview, select and favourite.
 - Filters: B&W, sepia, warm, cool, vivid (live preview on screen, final render on the server).
 - Standard sizes jumbo to A3 with quantities.

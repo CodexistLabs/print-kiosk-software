@@ -4,7 +4,7 @@ In-studio photo print kiosk by Codexist Labs. Runs on a dedicated Windows PC in 
 
 ## Status
 
-Version 0.1.0 covers chunk 1: foundation, hot folder ingest and capture sessions. See [ROADMAP.md](ROADMAP.md) for what comes next.
+Version 0.2.0 covers chunks 1 and 2: capture sessions and hot folder ingest, plus the client gallery with filters, print sizes, large format materials and live pricing. See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## How capture works
 
@@ -44,9 +44,18 @@ To let a tablet on the shop Wi-Fi reach the kiosk, set `server.host` to `0.0.0.0
 
 Environment variables: `KIOSK_STAFF_TOKEN` (required for staff API), `KIOSK_CONFIG`, `KIOSK_HOST`, `KIOSK_PORT`.
 
-## API (chunk 1)
+## Catalog and prices
 
-Client screen, no login: `GET /api/gallery`, `GET /api/events` (live updates), `GET /media/thumbs/:id`, `GET /media/previews/:id`. Only photos from the active session are visible.
+On first start the kiosk creates a placeholder catalog with example prices. All prices are ZAR, VAT inclusive (15%). Staff will edit them in the admin screen (chunk 4); until then they live in the `products`, `substrates` and `prices` tables.
+
+## API
+
+Client screen, no login. Only photos from the active session are visible.
+
+- `GET /api/gallery`, `GET /api/events` (live updates)
+- `GET /media/thumbs/:id`, `GET /media/previews/:id`, both accept `?filter=bw|sepia|warm|cool|vivid`
+- `GET /api/catalog`: sizes, materials, prices, filters, VAT rate
+- `POST /api/quote` with `{ "items": [{ "photoId", "productId", "substrateId", "quantity", "filter", "fit" }] }`
 
 Staff, `Authorization: Bearer <KIOSK_STAFF_TOKEN>`:
 
