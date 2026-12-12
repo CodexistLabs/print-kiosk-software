@@ -29,7 +29,7 @@ export function sendJson(res, status, body) {
   res.end(data);
 }
 
-export async function readJson(req) {
+export async function readJson(req, maxBytes = MAX_JSON_BYTES) {
   const type = req.headers['content-type'] ?? '';
   if (!type.toLowerCase().startsWith('application/json')) throw new HttpError(415, 'Expected application/json');
 
@@ -37,7 +37,7 @@ export async function readJson(req) {
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > MAX_JSON_BYTES) throw new HttpError(413, 'Request body too large');
+    if (size > maxBytes) throw new HttpError(413, 'Request body too large');
     chunks.push(chunk);
   }
   if (size === 0) return {};

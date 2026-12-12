@@ -3,10 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { loadConfig } from './config.js';
 import { openDatabase } from './db/index.js';
+import { seedCatalog } from './db/seed.js';
 import { createImporter, ensureLibrary } from './ingest/importer.js';
 import { createHotFolderWatcher } from './ingest/watcher.js';
 import { createApp } from './server/app.js';
+import { createCatalogService } from './services/catalog.js';
 import { createPhotoService } from './services/photos.js';
+import { createPricingService } from './services/pricing.js';
 import { createSessionService } from './services/sessions.js';
 
 if (fs.existsSync('.env')) process.loadEnvFile('.env');
@@ -17,6 +20,9 @@ await ensureLibrary(config.paths.dataDir);
 const db = openDatabase(path.join(config.paths.dataDir, 'kiosk.sqlite'));
 const sessions = createSessionService(db);
 const photos = createPhotoService(db);
+if (seedCatalog(db)) console.info('[kiosk] placeholder catalog and prices created');
+const catalog = createCatalogService(db);
+const pricing = createPricingService({ catalog, photos });
 
 const importFile = createImporter({ config, photos, sessions });
 const watcher = createHotFolderWatcher({
@@ -28,7 +34,7 @@ const watcher = createHotFolderWatcher({
 watcher.events.on('error', () => {}); // already logged by the watcher
 await watcher.start();
 
-const server = createApp({ config, sessions, photos, ingestEvents: watcher.events });
+const server = createApp({ config, sessions, photos, catalog, pricing, ingestEvents: watcher.events });
 server.listen(config.server.port, config.server.host, () => {
   console.info(`[kiosk] listening on http://${config.server.host}:${config.server.port}`);
   console.info(`[kiosk] watching hot folder ${config.paths.hotFolder}`);

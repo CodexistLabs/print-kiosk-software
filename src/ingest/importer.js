@@ -13,6 +13,7 @@ export function libraryPaths(dataDir) {
     originals: path.join(dataDir, 'library', 'originals'),
     previews: path.join(dataDir, 'library', 'previews'),
     thumbs: path.join(dataDir, 'library', 'thumbs'),
+    filtered: path.join(dataDir, 'library', 'filtered'),
     rejected: path.join(dataDir, 'rejected'),
   };
 }

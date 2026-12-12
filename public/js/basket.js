@@ -1,0 +1,67 @@
+// Basket kept in sessionStorage per capture session, so a refresh keeps the order
+// but a new client (new session) always starts empty.
+const KEY_PREFIX = 'kiosk.basket.';
+const MAX_QTY = 99;
+
+// crypto.randomUUID needs a secure context, which a tablet on plain LAN HTTP is not.
+function newKey() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function createBasket(onChange) {
+  let sessionId = null;
+  let lines = [];
+
+  function save() {
+    if (sessionId !== null) sessionStorage.setItem(KEY_PREFIX + sessionId, JSON.stringify(lines));
+    onChange(lines);
+  }
+
+  function sameSpec(a, b) {
+    return a.photoId === b.photoId && a.productId === b.productId && a.substrateId === b.substrateId && a.filter === b.filter && a.fit === b.fit;
+  }
+
+  return {
+    get lines() {
+      return lines;
+    },
+    useSession(id) {
+      if (id === sessionId) return;
+      // Drop baskets from older sessions.
+      for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
+        const k = sessionStorage.key(i);
+        if (k?.startsWith(KEY_PREFIX) && k !== KEY_PREFIX + id) sessionStorage.removeItem(k);
+      }
+      sessionId = id;
+      try {
+        const stored = id === null ? [] : JSON.parse(sessionStorage.getItem(KEY_PREFIX + id) ?? '[]');
+        lines = Array.isArray(stored) ? stored : [];
+      } catch {
+        lines = [];
+      }
+      onChange(lines);
+    },
+    keepOnly(photoIds) {
+      const before = lines.length;
+      lines = lines.filter((l) => photoIds.has(l.photoId));
+      if (lines.length !== before) save();
+    },
+    add(spec) {
+      const existing = lines.find((l) => sameSpec(l, spec));
+      if (existing) existing.quantity = Math.min(MAX_QTY, existing.quantity + spec.quantity);
+      else lines.push({ ...spec, key: newKey() });
+      save();
+    },
+    setQuantity(key, quantity) {
+      const line = lines.find((l) => l.key === key);
+      if (!line) return;
+      if (quantity < 1) lines = lines.filter((l) => l.key !== key);
+      else line.quantity = Math.min(MAX_QTY, quantity);
+      save();
+    },
+    remove(key) {
+      lines = lines.filter((l) => l.key !== key);
+      save();
+    },
+  };
+}

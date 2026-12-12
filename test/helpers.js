@@ -4,6 +4,9 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { loadConfig } from '../src/config.js';
 import { openDatabase } from '../src/db/index.js';
+import { seedCatalog } from '../src/db/seed.js';
+import { createCatalogService } from '../src/services/catalog.js';
+import { createPricingService } from '../src/services/pricing.js';
 import { ensureLibrary } from '../src/ingest/importer.js';
 import { createPhotoService } from '../src/services/photos.js';
 import { createSessionService } from '../src/services/sessions.js';
@@ -23,12 +26,17 @@ export async function makeEnv() {
   await fs.mkdir(config.paths.hotFolder, { recursive: true });
   await ensureLibrary(config.paths.dataDir);
   const db = openDatabase(':memory:');
+  seedCatalog(db);
+  const photos = createPhotoService(db);
+  const catalog = createCatalogService(db);
   return {
+    catalog,
+    pricing: createPricingService({ catalog, photos }),
     root,
     config,
     db,
     sessions: createSessionService(db),
-    photos: createPhotoService(db),
+    photos,
     async cleanup() {
       db.close();
       await fs.rm(root, { recursive: true, force: true });
