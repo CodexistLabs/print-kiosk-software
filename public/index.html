@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Instant Print Kiosk</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>Your photos</h1>
+    <p id="session-info" class="muted">Waiting for a session to start</p>
+  </header>
+  <main>
+    <p id="empty" class="empty">Photos appear here as soon as they are taken.</p>
+    <ul id="grid" class="grid" aria-live="polite"></ul>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
