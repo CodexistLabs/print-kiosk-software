@@ -31,6 +31,7 @@
         <div class="grand"><dt>Total</dt><dd id="total-amount">R 0,00</dd></div>
       </dl>
       <p id="quote-error" class="error" hidden></p>
+      <button id="checkout" class="btn btn-primary btn-block" type="button" disabled>Checkout</button>
       <p class="muted small">Pay at the counter once your order is complete.</p>
     </aside>
   </div>
@@ -84,6 +85,47 @@
           <button id="add-to-order" class="btn btn-primary" type="button">Add to order</button>
         </div>
       </section>
+    </div>
+  </dialog>
+
+  <dialog id="checkout-dialog" class="sheet" aria-labelledby="checkout-title">
+    <form id="checkout-form" class="sheet-body" novalidate>
+      <div class="editor-head">
+        <h2 id="checkout-title">Your details</h2>
+        <button id="checkout-close" class="btn btn-ghost" type="button">Back</button>
+      </div>
+
+      <label class="field">
+        <span>Name</span>
+        <input id="cust-name" name="name" type="text" autocomplete="name" maxlength="80" required>
+      </label>
+      <label class="field">
+        <span>Contact number</span>
+        <input id="cust-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="082 123 4567" required>
+      </label>
+
+      <h3>When would you like to collect?</h3>
+      <div id="pickup-days" class="chips" role="radiogroup" aria-label="Pickup day"></div>
+      <div id="pickup-times" class="chips times" role="radiogroup" aria-label="Pickup time"></div>
+
+      <div class="summary">
+        <span id="checkout-items" class="muted"></span>
+        <strong id="checkout-total"></strong>
+      </div>
+      <p id="checkout-error" class="error" role="alert" hidden></p>
+      <button id="place-order" class="btn btn-primary btn-block" type="submit">Place order</button>
+    </form>
+  </dialog>
+
+  <dialog id="done-dialog" class="sheet done" aria-labelledby="done-title">
+    <div class="sheet-body center">
+      <h2 id="done-title">Thank you!</h2>
+      <p class="muted">Your order number is</p>
+      <p id="done-number" class="order-number"></p>
+      <p id="done-pickup"></p>
+      <p id="done-total" class="done-total"></p>
+      <p class="muted">Please pay at the counter and keep your order number handy.</p>
+      <button id="done-close" class="btn btn-primary btn-block" type="button">Done</button>
     </div>
   </dialog>
 

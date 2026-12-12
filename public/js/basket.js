@@ -59,6 +59,10 @@ export function createBasket(onChange) {
       else line.quantity = Math.min(MAX_QTY, quantity);
       save();
     },
+    clear() {
+      lines = [];
+      save();
+    },
     remove(key) {
       lines = lines.filter((l) => l.key !== key);
       save();

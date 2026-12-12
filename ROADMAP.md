@@ -7,12 +7,12 @@
 - Large-format tab: sizes and substrates (canvas, glass, metal, textured wallpaper, and more).
 - Live basket total in ZAR including 15% VAT, driven by a price matrix in the database.
 
-## Chunk 3: checkout, zip and ticket (0.3.0)
+## Chunk 3: checkout, zip and ticket (0.3.0) - done
 - Customer name, contact number, ideal pickup time.
 - Sequential order numbers.
 - Final renders, zip written to temp then moved onto the network share and verified.
-- Order ticket PDF (A5) printed on the Konica Minolta C558, with QR code.
-- Print jobs sent to the C558; large-format jobs dropped into the SAi (HP Latex 110) hot folder.
+- Order ticket PDF (A5) printed on the Konica Minolta C558.
+- Large-format jobs dropped into the SAi (HP Latex 110) hot folder.
 
 ## Chunk 4: admin (0.4.0)
 - Staff PIN login replacing the bearer token.
@@ -20,6 +20,8 @@
 - Order list and status (new, printing, ready, collected).
 - Settings screen for paths and printers.
 - SD card import.
+- Send standard prints to the C558 from the order screen (staff release, so the right paper is loaded).
+- Order status flow and "ready for collection" SMS (optional).
 
 ## Chunk 5: hardening and deployment (1.0.0)
 - Run as a Windows service, auto start, log rotation.
@@ -30,6 +32,7 @@
 - Installer for the dedicated PC.
 
 ## Later
+- QR code on the ticket for quick order lookup.
 - Android wrapper app for the tablet (Capacitor or Trusted Web Activity).
 - PayGate payment integration.
 - Multiple client screens.

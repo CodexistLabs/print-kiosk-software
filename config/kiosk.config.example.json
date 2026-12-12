@@ -1,6 +1,6 @@
 {
   "server": {
-    "host": "127.0.0.1",
+    "host": "0.0.0.0",
     "port": 8080
   },
   "paths": {
@@ -16,5 +16,28 @@
     "previewLongEdge": 1600,
     "thumbLongEdge": 400,
     "maxInputPixels": 100000000
+  },
+  "shop": {
+    "name": "Instant Print",
+    "timeZone": "Africa/Johannesburg",
+    "pickupOpen": "08:00",
+    "pickupClose": "17:00",
+    "pickupDays": 7
+  },
+  "render": {
+    "standardDpi": 300,
+    "largeFormatDpi": 150
+  },
+  "export": {
+    "sharePath": "\\\\SERVER\\Orders"
+  },
+  "sai": {
+    "hotFolder": "\\\\SAI-PC\\HotFolders\\Latex110"
+  },
+  "ticketPrinter": {
+    "enabled": false,
+    "host": "192.168.1.50",
+    "port": 9100,
+    "copies": 1
   }
 }
