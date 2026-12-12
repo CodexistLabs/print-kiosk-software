@@ -1,0 +1,22 @@
+/* Theme tokens: override these to match the studio brand. */
+:root {
+  --kiosk-bg: #111317;
+  --kiosk-surface: #1c1f26;
+  --kiosk-text: #f2f3f5;
+  --kiosk-muted: #9aa0ab;
+  --kiosk-accent: #e8b04b;
+  --kiosk-radius: 12px;
+  --kiosk-gap: 12px;
+  --kiosk-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--kiosk-bg); color: var(--kiosk-text); font-family: var(--kiosk-font); }
+.topbar { display: flex; align-items: baseline; justify-content: space-between; padding: 16px 20px; background: var(--kiosk-surface); }
+.topbar h1 { margin: 0; font-size: 1.5rem; }
+.muted { color: var(--kiosk-muted); margin: 0; }
+main { padding: 20px; }
+.empty { color: var(--kiosk-muted); text-align: center; margin-top: 20vh; font-size: 1.25rem; }
+.grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--kiosk-gap); grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.grid li { aspect-ratio: 1; background: var(--kiosk-surface); border-radius: var(--kiosk-radius); overflow: hidden; }
+.grid img { width: 100%; height: 100%; object-fit: cover; display: block; }

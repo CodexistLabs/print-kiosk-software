@@ -1,0 +1,20 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8080
+  },
+  "paths": {
+    "hotFolder": "C:/Kiosk/HotFolder",
+    "dataDir": "C:/Kiosk/data"
+  },
+  "ingest": {
+    "stableChecks": 3,
+    "stableIntervalMs": 500,
+    "maxFileBytes": 104857600
+  },
+  "images": {
+    "previewLongEdge": 1600,
+    "thumbLongEdge": 400,
+    "maxInputPixels": 100000000
+  }
+}

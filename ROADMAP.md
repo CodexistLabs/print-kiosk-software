@@ -1,0 +1,35 @@
+# Roadmap
+
+## Chunk 2: client gallery and pricing (0.2.0)
+- Touch-first gallery for tablet, full-screen preview, select and favourite.
+- Filters: B&W, sepia, warm, cool, vivid (live preview on screen, final render on the server).
+- Standard sizes jumbo to A3 with quantities.
+- Large-format tab: sizes and substrates (canvas, glass, metal, textured wallpaper, and more).
+- Live basket total in ZAR including 15% VAT, driven by a price matrix in the database.
+
+## Chunk 3: checkout, zip and ticket (0.3.0)
+- Customer name, contact number, ideal pickup time.
+- Sequential order numbers.
+- Final renders, zip written to temp then moved onto the network share and verified.
+- Order ticket PDF (A5) printed on the Konica Minolta C558, with QR code.
+- Print jobs sent to the C558; large-format jobs dropped into the SAi (HP Latex 110) hot folder.
+
+## Chunk 4: admin (0.4.0)
+- Staff PIN login replacing the bearer token.
+- Price list, products and substrates editor.
+- Order list and status (new, printing, ready, collected).
+- Settings screen for paths and printers.
+- SD card import.
+
+## Chunk 5: hardening and deployment (1.0.0)
+- Run as a Windows service, auto start, log rotation.
+- Kiosk lockdown (Edge kiosk mode or Android lock task mode on the tablet).
+- HTTPS on the LAN.
+- Database and library backups.
+- POPIA: retention period and auto-delete for customer details and photos.
+- Installer for the dedicated PC.
+
+## Later
+- Android wrapper app for the tablet (Capacitor or Trusted Web Activity).
+- PayGate payment integration.
+- Multiple client screens.

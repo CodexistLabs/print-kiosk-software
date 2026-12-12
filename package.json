@@ -1,0 +1,20 @@
+{
+  "name": "instant-print-kiosk",
+  "version": "0.1.0",
+  "description": "In-studio photo print kiosk: capture, select, price and order prints.",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "Codexist Labs (https://codexist.co.za)",
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test"
+  },
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
+}
