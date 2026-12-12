@@ -1,6 +1,6 @@
 {
   "name": "instant-print-kiosk",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "In-studio photo print kiosk: capture, select, price and order prints.",
   "private": true,
   "license": "UNLICENSED",

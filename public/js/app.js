@@ -1,5 +1,6 @@
 // Client screen: live gallery, print editor and basket with live pricing.
 import { createBasket } from './basket.js';
+import { createCheckout } from './checkout.js';
 import { el, mediaUrl, money } from './format.js';
 
 const $ = (id) => document.getElementById(id);
@@ -195,6 +196,7 @@ function renderBasket(lines) {
   const rate = state.catalog.vatRatePercent;
   showTotals(lines.reduce((n, l) => n + l.quantity, 0), total, Math.round((total * rate) / (100 + rate)));
   ui.basketCount.textContent = String(lines.reduce((n, l) => n + l.quantity, 0));
+  $('checkout').disabled = lines.length === 0 || !state.session;
   markSelected();
 
   clearTimeout(quoteTimer);
@@ -223,6 +225,25 @@ async function confirmQuote(lines) {
 }
 
 const basket = createBasket(renderBasket);
+
+function basketTotals() {
+  const lines = basket.lines;
+  return {
+    items: lines.reduce((n, l) => n + l.quantity, 0),
+    total: lines.reduce((sum, l) => sum + (priceOf(product(l.productId), l.substrateId) ?? 0) * l.quantity, 0),
+  };
+}
+
+const checkout = createCheckout({
+  getShop: () => state.catalog.shop,
+  getLines: () => basket.lines,
+  getTotals: basketTotals,
+  onPlaced: () => {
+    basket.clear();
+    ui.basket.classList.remove('open');
+  },
+});
+$('checkout').addEventListener('click', () => checkout.open());
 
 // ---------- wiring ----------
 

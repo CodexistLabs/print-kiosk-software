@@ -119,3 +119,25 @@ h3 { margin: 18px 0 8px; font-size: 0.85rem; text-transform: uppercase; letter-s
 .filters { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
 .filters .chip { flex: 0 0 auto; }
 .editor-foot { position: sticky; bottom: -20px; margin-bottom: -20px; padding-bottom: 20px; background: var(--kiosk-surface); }
+
+/* Checkout and confirmation */
+.btn-block { width: 100%; margin-top: 12px; }
+.sheet { width: min(640px, 94vw); max-height: 94vh; padding: 0; border: 1px solid var(--kiosk-border); border-radius: calc(var(--kiosk-radius) * 1.5); background: var(--kiosk-surface); color: var(--kiosk-text); }
+.sheet::backdrop { background: rgb(0 0 0 / 0.7); }
+.sheet-body { display: flex; flex-direction: column; gap: 8px; padding: 22px 24px; }
+.sheet-body.center { align-items: center; text-align: center; }
+.field { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.field span { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--kiosk-muted); }
+.field input { min-height: 52px; padding: 0 14px; border-radius: var(--kiosk-radius); border: 1px solid var(--kiosk-border); background: var(--kiosk-surface-2); color: var(--kiosk-text); font: inherit; font-size: 1.15rem; user-select: text; }
+.field input:focus { outline: 2px solid var(--kiosk-accent); outline-offset: 1px; }
+.times .chip { min-width: 84px; }
+.summary { display: flex; justify-content: space-between; align-items: baseline; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--kiosk-border); font-size: 1.3rem; }
+.order-number { margin: 0; font-size: 3rem; font-weight: 800; letter-spacing: 0.04em; color: var(--kiosk-accent); }
+.done-total { font-size: 1.3rem; font-weight: 600; }
+
+.sheet { overflow-y: auto; }
+.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); }
+.times .chip { min-width: 0; min-height: 40px; padding: 0 6px; }
+.sheet .summary, .sheet #place-order { position: sticky; }
+.sheet .summary { bottom: 72px; background: var(--kiosk-surface); padding-bottom: 6px; }
+.sheet #place-order { bottom: 16px; box-shadow: 0 -12px 16px var(--kiosk-surface); }

@@ -5,6 +5,9 @@ import path from 'node:path';
 import { FILTERS, isFilter } from '../images/filters.js';
 import { renderFiltered } from '../images/filtered-cache.js';
 import { libraryPaths } from '../ingest/importer.js';
+import { CheckoutError } from '../orders/validate.js';
+import { buildTicketPdf } from '../orders/ticket.js';
+import { sendRaw } from '../orders/printer.js';
 import { QuoteError } from '../services/pricing.js';
 import { SessionError } from '../services/sessions.js';
 import { HttpError, parseId, readJson, requireStaff, sendJson, setSecurityHeaders } from './http-utils.js';
@@ -24,11 +27,19 @@ function publicPhoto(p) {
   return { id: p.id, width: p.width, height: p.height, takenAt: p.taken_at, thumbUrl: `/media/thumbs/${p.id}`, previewUrl: `/media/previews/${p.id}` };
 }
 
+function staffOrder(o) {
+  return o && {
+    id: o.id, orderNumber: o.order_number, customerName: o.customer_name, contactNumber: o.contact_number, pickupAt: o.pickup_at,
+    status: o.status, itemCount: o.item_count, totalCents: o.total_cents, vatCents: o.vat_cents, exportStatus: o.export_status,
+    exportError: o.export_error, exportPath: o.export_path, ticketPrinted: Boolean(o.ticket_printed), createdAt: o.created_at,
+  };
+}
+
 function publicSession(s) {
   return s && { id: s.id, code: s.code, label: s.label, status: s.status, createdAt: s.created_at, closedAt: s.closed_at, photoCount: s.photo_count };
 }
 
-export function createApp({ config, sessions, photos, catalog, pricing, ingestEvents, logger = console }) {
+export function createApp({ config, sessions, photos, catalog, pricing, orders, exporter, ingestEvents, logger = console }) {
   const dirs = libraryPaths(config.paths.dataDir);
   const sseClients = new Set();
 
@@ -118,13 +129,23 @@ export function createApp({ config, sessions, photos, catalog, pricing, ingestEv
     if (m === 'GET' && (match = /^\/media\/(thumbs|previews)\/([^/]+)$/.exec(p))) return serveMedia(req, res, match[1], match[2], url.searchParams.get('filter') ?? 'none');
 
     if (m === 'GET' && p === '/api/catalog') {
-      return sendJson(res, 200, { ...catalog.publicCatalog(), filters: FILTERS });
+      return sendJson(res, 200, { ...catalog.publicCatalog(), filters: FILTERS, shop: { name: config.shop.name, timeZone: config.shop.timeZone, pickupOpen: config.shop.pickupOpen, pickupClose: config.shop.pickupClose, pickupDays: config.shop.pickupDays } });
     }
     if (m === 'POST' && p === '/api/quote') {
       const active = sessions.getActive();
       if (!active) throw new HttpError(409, 'No active session');
       const body = await readJson(req, 64 * 1024);
       return sendJson(res, 200, { quote: pricing.quote(body.items, { sessionId: active.id }) });
+    }
+    if (m === 'POST' && p === '/api/orders') {
+      const active = sessions.getActive();
+      if (!active) throw new HttpError(409, 'No active session');
+      const body = await readJson(req, 64 * 1024);
+      const { order, created } = orders.create(body, { sessionId: active.id });
+      if (created) exporter.enqueue(order.id);
+      return sendJson(res, created ? 201 : 200, {
+        order: { orderNumber: order.order_number, pickupAt: order.pickup_at, itemCount: order.item_count, totalCents: order.total_cents, vatCents: order.vat_cents },
+      });
     }
 
     // Staff API.
@@ -161,6 +182,38 @@ export function createApp({ config, sessions, photos, catalog, pricing, ingestEv
         broadcast('session', { id: sessionId });
         return sendJson(res, 200, { photo: publicPhoto(photos.get(photoId)) });
       }
+      if (m === 'GET' && p === '/api/staff/orders') {
+        const limit = Number.parseInt(url.searchParams.get('limit') ?? '50', 10) || 50;
+        return sendJson(res, 200, { orders: orders.list(limit).map(staffOrder) });
+      }
+      if ((match = /^\/api\/staff\/orders\/([^/]+)(\/[a-z.-]+)?$/.exec(p))) {
+        const order = orders.get(parseId(match[1]));
+        if (!order) throw new HttpError(404, 'Order not found');
+        const action = match[2] ?? '';
+        if (m === 'GET' && action === '') return sendJson(res, 200, { order: staffOrder(order), lines: orders.lines(order.id) });
+        if (m === 'GET' && action === '/ticket.pdf') {
+          const pdf = buildTicketPdf(order, orders.lines(order.id), { shopName: config.shop.name, timeZone: config.shop.timeZone });
+          res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': pdf.length, 'Content-Disposition': `inline; filename="${order.order_number}_ticket.pdf"`, 'Cache-Control': 'no-store' });
+          return res.end(pdf);
+        }
+        if (m === 'POST' && action === '/retry-export') {
+          if (order.export_status !== 'failed') throw new HttpError(409, 'Only failed exports can be retried');
+          orders.setExport(order.id, 'pending');
+          exporter.enqueue(order.id);
+          return sendJson(res, 202, { order: staffOrder(orders.get(order.id)) });
+        }
+        if (m === 'POST' && action === '/print-ticket') {
+          if (!config.ticketPrinter.enabled) throw new HttpError(409, 'Ticket printer is not configured');
+          const pdf = buildTicketPdf(order, orders.lines(order.id), { shopName: config.shop.name, timeZone: config.shop.timeZone });
+          try {
+            await sendRaw({ host: config.ticketPrinter.host, port: config.ticketPrinter.port, data: pdf });
+          } catch {
+            throw new HttpError(502, 'Could not reach the ticket printer');
+          }
+          orders.markTicketPrinted(order.id);
+          return sendJson(res, 200, { ok: true });
+        }
+      }
       throw new HttpError(404, 'Not found');
     }
 
@@ -173,7 +226,7 @@ export function createApp({ config, sessions, photos, catalog, pricing, ingestEv
     try {
       await route(req, res);
     } catch (err) {
-      const status = err instanceof HttpError || err instanceof SessionError || err instanceof QuoteError ? err.status : 500;
+      const status = err instanceof HttpError || err instanceof SessionError || err instanceof QuoteError || err instanceof CheckoutError ? err.status : 500;
       if (status === 500) logger.error?.(`[http] ${req.method} ${req.url}: ${err.stack ?? err}`);
       // Never leak internals to clients.
       if (!res.headersSent) sendJson(res, status, { error: status === 500 ? 'Internal error' : err.message });

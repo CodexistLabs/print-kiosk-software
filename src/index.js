@@ -6,6 +6,8 @@ import { openDatabase } from './db/index.js';
 import { seedCatalog } from './db/seed.js';
 import { createImporter, ensureLibrary } from './ingest/importer.js';
 import { createHotFolderWatcher } from './ingest/watcher.js';
+import { createExporter } from './orders/exporter.js';
+import { createOrderService } from './orders/service.js';
 import { createApp } from './server/app.js';
 import { createCatalogService } from './services/catalog.js';
 import { createPhotoService } from './services/photos.js';
@@ -23,6 +25,9 @@ const photos = createPhotoService(db);
 if (seedCatalog(db)) console.info('[kiosk] placeholder catalog and prices created');
 const catalog = createCatalogService(db);
 const pricing = createPricingService({ catalog, photos });
+const orders = createOrderService({ db, pricing, catalog, photos });
+const exporter = createExporter({ config, orders, photos });
+exporter.resumePending(); // finish anything interrupted by a restart
 
 const importFile = createImporter({ config, photos, sessions });
 const watcher = createHotFolderWatcher({
@@ -34,7 +39,7 @@ const watcher = createHotFolderWatcher({
 watcher.events.on('error', () => {}); // already logged by the watcher
 await watcher.start();
 
-const server = createApp({ config, sessions, photos, catalog, pricing, ingestEvents: watcher.events });
+const server = createApp({ config, sessions, photos, catalog, pricing, orders, exporter, ingestEvents: watcher.events });
 server.listen(config.server.port, config.server.host, () => {
   console.info(`[kiosk] listening on http://${config.server.host}:${config.server.port}`);
   console.info(`[kiosk] watching hot folder ${config.paths.hotFolder}`);
@@ -46,6 +51,7 @@ async function shutdown(signal) {
   server.closeEventStreams();
   server.close();
   await watcher.stop();
+  await exporter.idle();
   db.close();
   process.exit(0);
 }

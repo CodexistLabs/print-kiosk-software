@@ -8,6 +8,11 @@ const DEFAULTS = Object.freeze({
   paths: { hotFolder: './data/hotfolder', dataDir: './data' },
   ingest: { stableChecks: 3, stableIntervalMs: 500, maxFileBytes: 100 * 1024 * 1024 },
   images: { previewLongEdge: 1600, thumbLongEdge: 400, maxInputPixels: 100_000_000 },
+  shop: { name: 'Instant Print', timeZone: 'Africa/Johannesburg', pickupOpen: '08:00', pickupClose: '17:00', pickupDays: 7 },
+  render: { standardDpi: 300, largeFormatDpi: 150 },
+  export: { sharePath: '' },
+  sai: { hotFolder: '' },
+  ticketPrinter: { enabled: false, host: '', port: 9100, copies: 1 },
 });
 
 function isPlainObject(v) {
@@ -29,6 +34,10 @@ function assertInt(name, value, min, max) {
   }
 }
 
+function assertOptionalString(name, value) {
+  if (typeof value !== 'string' || value.length > 500) throw new Error(`Config "${name}" must be a string`);
+}
+
 function assertString(name, value) {
   if (typeof value !== 'string' || value.trim() === '') {
     throw new Error(`Config "${name}" must be a non-empty string`);
@@ -46,6 +55,26 @@ export function validateConfig(cfg) {
   assertInt('images.previewLongEdge', cfg.images.previewLongEdge, 200, 8000);
   assertInt('images.thumbLongEdge', cfg.images.thumbLongEdge, 50, 2000);
   assertInt('images.maxInputPixels', cfg.images.maxInputPixels, 1_000_000, 1_000_000_000);
+  assertString('shop.name', cfg.shop.name);
+  try {
+    new Intl.DateTimeFormat('en-ZA', { timeZone: cfg.shop.timeZone });
+  } catch {
+    throw new Error('Config "shop.timeZone" is not a valid IANA time zone');
+  }
+  for (const key of ['pickupOpen', 'pickupClose']) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(cfg.shop[key])) throw new Error(`Config "shop.${key}" must be HH:MM`);
+  }
+  if (cfg.shop.pickupOpen >= cfg.shop.pickupClose) throw new Error('Config "shop.pickupOpen" must be before "shop.pickupClose"');
+  assertInt('shop.pickupDays', cfg.shop.pickupDays, 1, 60);
+  assertInt('render.standardDpi', cfg.render.standardDpi, 72, 600);
+  assertInt('render.largeFormatDpi', cfg.render.largeFormatDpi, 72, 600);
+  assertOptionalString('export.sharePath', cfg.export.sharePath);
+  assertOptionalString('sai.hotFolder', cfg.sai.hotFolder);
+  if (typeof cfg.ticketPrinter.enabled !== 'boolean') throw new Error('Config "ticketPrinter.enabled" must be true or false');
+  assertOptionalString('ticketPrinter.host', cfg.ticketPrinter.host);
+  if (cfg.ticketPrinter.enabled) assertString('ticketPrinter.host', cfg.ticketPrinter.host);
+  assertInt('ticketPrinter.port', cfg.ticketPrinter.port, 1, 65535);
+  assertInt('ticketPrinter.copies', cfg.ticketPrinter.copies, 1, 5);
   return cfg;
 }
 

@@ -2,7 +2,20 @@
 
 All notable changes to this project are documented here. Versions follow semantic versioning.
 
-## [0.2.0] - 2026-12-12
+## [0.3.0] - 2026-12-12
+
+### Added
+- Checkout on the client screen: name, South African contact number, pickup day and 30-minute time slot within opening hours, order confirmation with order number.
+- Orders with daily order numbers (`261212-001`), snapshot of every line and price, idempotent submit so a double tap never makes two orders.
+- Print-ready renders at exact print size (300 DPI prints, 150 DPI large format), fill or white border, filter applied, DPI written to the file.
+- Order zip (prints, large-format files, ticket PDF, order summary) written locally, copied to the network share as `.part`, renamed and verified by SHA-256.
+- A5 order ticket PDF (customer copy and shop copy) with order number, details, customer name, contact number and pickup time; optional direct print to the Konica Minolta C558 over port 9100.
+- Large-format files copied to the SAi (HP Latex 110) hot folder.
+- Staff API: list orders, order detail, ticket PDF, retry a failed export, reprint ticket.
+- Exports interrupted by a restart resume on start-up.
+- Config: `shop`, `render`, `export.sharePath`, `sai.hotFolder`, `ticketPrinter`.
+
+ - 2026-12-12
 
 ### Added
 - Catalog tables for print sizes, substrates and a VAT-inclusive ZAR price matrix, with placeholder data (jumbo to A3 on photo paper; A2 to 100 x 150 cm on photo paper, canvas, glass, metal, textured wallpaper and vinyl).
