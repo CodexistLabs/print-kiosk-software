@@ -4,7 +4,7 @@ In-studio photo print kiosk by Codexist Labs. Runs on a dedicated Windows PC in 
 
 ## Status
 
-Version 0.4.0 covers chunks 1 to 4: capture sessions and hot folder ingest; the client gallery with filters, print sizes, large format materials and live pricing; checkout with order numbers, print-ready files, a zip on the network share, the SAi hot folder and the order ticket; and the staff admin screen with PIN login, prices, orders, settings, SD card import and photo printing. See [ROADMAP.md](ROADMAP.md) for what comes next.
+Version 1.0.0 is the first production release and covers chunks 1 to 5: capture sessions and hot folder ingest; the client gallery with filters, print sizes, large format materials and live pricing; checkout with order numbers, print-ready files, a zip on the network share, the SAi hot folder and the order ticket; the staff admin screen with PIN login, prices, orders, settings, SD card import and photo printing; and hardening for the shop: HTTPS, POPIA retention, nightly backups, log files and a Windows installer that runs the kiosk at boot. See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## How capture works
 
@@ -16,9 +16,11 @@ Version 0.4.0 covers chunks 1 to 4: capture sessions and hot folder ingest; the 
 ## Requirements
 
 - Dedicated PC: Windows 11 Pro, Core i5 or Ryzen 5, 16 GB RAM, 512 GB NVMe SSD, wired gigabit Ethernet, USB 3.
-- Node.js LTS 22.13 or newer (24 LTS recommended).
+- Node.js LTS 22.16 or newer (24 LTS recommended).
 
 ## Setup
+
+For the shop PC use the Windows installer: see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). For development:
 
 ```bash
 npm install
@@ -51,12 +53,16 @@ To let a tablet on the shop Wi-Fi reach the kiosk, set `server.host` to `0.0.0.0
 | `sai.hotFolder` | empty | SAi hot folder for large-format files |
 | `ticketPrinter.enabled` / `host` / `port` / `copies` | `false` / empty / `9100` / `1` | Direct ticket printing to the C558 |
 | `photoPrinter.enabled` / `host` / `port` | `false` / empty / `9100` | Send standard prints to the C558 from the order screen |
+| `server.tls.pfxFile` or `certFile` + `keyFile` | empty | Serve over HTTPS. Passphrase in `KIOSK_TLS_PASSPHRASE`. The staff cookie gets `Secure` |
+| `retention.customerDays` / `photoDays` | `90` / `30` | POPIA: remove customer details from orders, delete photos |
+| `backup.dir` / `keep` / `hour` | `dataDir/backups` / `14` / `2` | Nightly database backup |
+| `logging.keepDays` | `14` | Daily log files in `dataDir/logs` |
 
-Shop, pickup, render, share, SAi and printer settings can also be changed in Admin > Settings. Those changes are stored in the database and override the config file. Paths for the database and photo library can only be set in the config file.
+Shop, pickup, render, share, SAi, printer, retention and backup settings can also be changed in Admin > Settings. Those changes are stored in the database and override the config file. Paths for the database and photo library can only be set in the config file.
 
 The Windows account running the kiosk needs write access to the network share and the SAi hot folder. For direct printing, enable PDF direct print on the C558.
 
-Environment variables: `KIOSK_CONFIG`, `KIOSK_HOST`, `KIOSK_PORT`, and optionally `KIOSK_STAFF_TOKEN` (an admin bearer token for automation only; leave empty if unused).
+Environment variables: `KIOSK_CONFIG`, `KIOSK_HOST`, `KIOSK_PORT`, `KIOSK_TLS_PASSPHRASE`, and optionally `KIOSK_STAFF_TOKEN` (an admin bearer token for automation only; leave empty if unused).
 
 ## Catalog and prices
 
@@ -94,10 +100,15 @@ Admin:
 - `GET /api/admin/catalog`, `POST`/`PUT /api/admin/products[/:id]`, `POST`/`PUT /api/admin/substrates[/:id]`
 - `PUT /api/admin/prices` with `{ "productId", "substrateId", "priceCents" }` (`null` removes the price), `PUT /api/admin/vat`
 - `GET /api/admin/users`, `POST /api/admin/users`, `PUT /api/admin/users/:id`, `PUT /api/admin/users/:id/pin`
+- `GET /api/admin/system` (version, disk, backups, retention), `POST /api/admin/backup`, `POST /api/admin/retention/run`
 
 ## Order output
 
 Each order produces `<order>.zip` on the network share containing `prints/`, `large-format/`, `<order>_ticket.pdf` and `<order>_order.txt`. The zip is written as `.part`, renamed when complete and checked against the original. If the share is unreachable the order is kept, marked as failed, and staff can retry.
+
+## Privacy and backups
+
+Customer names and phone numbers are removed from orders after `retention.customerDays`, and photos are deleted after `retention.photoDays` unless an uncollected order still needs them. The database is backed up every night. Order zips on the network share are outside the kiosk's control and need the same clean-up by the shop. Details in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Styling
 

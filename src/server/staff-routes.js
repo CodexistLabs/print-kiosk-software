@@ -206,6 +206,16 @@ export function createStaffRoutes(ctx) {
         return sendJson(res, 200, await settings.testFolder(body.path));
       }
 
+      if (m === 'GET' && p === '/api/admin/system') return sendJson(res, 200, { system: await ctx.maintenance.status() });
+      if (m === 'POST' && p === '/api/admin/backup') {
+        try {
+          return sendJson(res, 201, { backup: await ctx.maintenance.backupNow() });
+        } catch (err) {
+          throw new HttpError(409, `Backup failed: ${String(err.code ?? 'cannot write to backup folder')}`);
+        }
+      }
+      if (m === 'POST' && p === '/api/admin/retention/run') return sendJson(res, 200, { result: await ctx.maintenance.runRetention() });
+
       if (m === 'GET' && p === '/api/admin/catalog') return sendJson(res, 200, { ...catalogAdmin.all(), vatRatePercent: ctx.catalog.vatRatePercent() });
       if (m === 'POST' && p === '/api/admin/products') return sendJson(res, 201, { product: catalogAdmin.createProduct(await readJson(req)) });
       if (m === 'PUT' && (match = /^\/api\/admin\/products\/([^/]+)$/.exec(p))) {

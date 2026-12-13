@@ -4,6 +4,7 @@ import net from 'node:net';
 import { after, before, test } from 'node:test';
 import { checkPin, hashPin, verifyPin } from '../src/auth/staff.js';
 import { createImporter } from '../src/ingest/importer.js';
+import { createMaintenance } from '../src/maintenance/index.js';
 import { createExporter } from '../src/orders/exporter.js';
 import { createApp } from '../src/server/app.js';
 import { futureIso, makeEnv, makeJpeg, silentLogger } from './helpers.js';
@@ -43,7 +44,8 @@ before(async () => {
   env.config.staffToken = ''; // cookie login only in these tests
   const importFile = createImporter({ config: env.config, photos: env.photos, sessions: env.sessions, logger: silentLogger });
   const exporter = createExporter({ config: env.config, orders: env.orders, photos: env.photos, logger: silentLogger });
-  server = createApp({ ...env, exporter, importFile, logger: silentLogger });
+  const maintenance = createMaintenance({ db: env.db, config: env.config, logger: silentLogger });
+  server = createApp({ ...env, exporter, importFile, maintenance, logger: silentLogger });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -222,4 +224,23 @@ test('order status, search and sending standard prints to the C558', async () =>
   assert.equal((await call('POST', `/api/staff/orders/${id}/status`, { who: 'admin', body: { status: 'ready' } })).json.order.status, 'ready');
   assert.equal((await call('POST', `/api/staff/orders/${id}/status`, { who: 'admin', body: { status: 'shipped' } })).status, 400);
   assert.equal((await call('GET', '/api/staff/orders?status=ready', { who: 'admin' })).json.orders.length, 1);
+});
+
+test('system status, backup now and retention settings are admin only', async () => {
+  const c = (await login('Kabba', '4821')).cookie;
+  jar.admin = c;
+  const sys = await call('GET', '/api/admin/system', { who: 'admin' });
+  assert.equal(sys.status, 200);
+  assert.equal(sys.json.system.https, false);
+  assert.equal(sys.json.system.retention.customerDays, 90);
+  const b = await call('POST', '/api/admin/backup', { who: 'admin' });
+  assert.equal(b.status, 201);
+  assert.match(b.json.backup.name, /^kiosk-\d{8}-\d{6}\.sqlite$/);
+  assert.equal((await call('POST', '/api/admin/retention/run', { who: 'admin' })).status, 200);
+  assert.equal((await call('GET', '/api/admin/system')).status, 401);
+  assert.equal((await call('PUT', '/api/admin/settings', { who: 'admin', body: { retention: { customerDays: 0 } } })).status, 400);
+  assert.equal((await call('PUT', '/api/admin/settings', { who: 'admin', body: { backup: { dir: 'relative/path' } } })).status, 400);
+  const ok = await call('PUT', '/api/admin/settings', { who: 'admin', body: { retention: { customerDays: 60, photoDays: 14 } } });
+  assert.equal(ok.json.settings.retention.customerDays, 60);
+  assert.equal(env.config.retention.photoDays, 14);
 });

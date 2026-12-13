@@ -104,7 +104,7 @@ function openTab(tab) {
   state.tab = tab;
   for (const b of document.querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.tab === tab);
   for (const panel of document.querySelectorAll('.tab-panel')) panel.hidden = panel.id !== `tab-${tab}`;
-  ({ sessions: loadSessions, orders: loadOrders, prices: loadPrices, settings: loadSettings, staff: loadStaff })[tab]?.();
+  ({ sessions: loadSessions, orders: loadOrders, prices: loadPrices, settings: loadSettings, staff: loadStaff, system: loadSystem })[tab]?.();
 }
 
 function startApp() {
@@ -338,6 +338,46 @@ for (const b of document.querySelectorAll('.test-folder')) {
     if (r) toast(r.ok ? 'The kiosk can write to this folder' : `Cannot write to this folder (${r.error})`, !r.ok);
   });
 }
+
+// ---------- system ----------
+
+function bytes(n) {
+  if (!Number.isFinite(n)) return 'unknown';
+  if (n >= 1e9) return `${(n / 1e9).toFixed(1)} GB`;
+  return n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`;
+}
+
+async function loadSystem() {
+  const data = await attempt(() => api('GET', '/api/admin/system'));
+  if (!data) return;
+  const s = data.system;
+  const last = s.retention.last;
+  const rows = [
+    ['Version', `${s.version} (Node ${s.node})`],
+    ['Running for', `${Math.floor(s.uptimeSeconds / 3600)} h ${Math.floor((s.uptimeSeconds % 3600) / 60)} min`],
+    ['Connection', s.https ? 'HTTPS (encrypted)' : 'HTTP (not encrypted, set up HTTPS before going live)'],
+    ['Disk free', s.disk ? `${bytes(s.disk.freeBytes)} of ${bytes(s.disk.totalBytes)}` : 'unknown'],
+    ['Photos stored', String(s.counts.photos)],
+    ['Orders', `${s.counts.orders} (${s.counts.ordersWithCustomer} still with customer details)`],
+    ['Last backup', s.backups.latest ? `${fmt(s.backups.latest.createdAt)}, ${bytes(s.backups.latest.bytes)} (${s.backups.count} kept)` : 'none yet'],
+    ['Privacy clean-up', last ? `${fmt(last.at)}: ${last.orders} orders, ${last.photos} photos` : 'not run yet'],
+    ['Rules', `customer details ${s.retention.customerDays} days, photos ${s.retention.photoDays} days`],
+  ];
+  if (s.lastError) rows.push(['Last problem', `${fmt(s.lastError.at)}: ${s.lastError.message}`]);
+  $('system-info').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
+}
+
+$('backup-now').addEventListener('click', async () => {
+  const r = await attempt(() => api('POST', '/api/admin/backup'), 'Backup saved');
+  if (r) loadSystem();
+});
+$('retention-now').addEventListener('click', async () => {
+  const r = await attempt(() => api('POST', '/api/admin/retention/run'));
+  if (r) {
+    toast(`Clean-up done: ${r.result.orders} orders, ${r.result.photos} photos`);
+    loadSystem();
+  }
+});
 
 // ---------- staff ----------
 

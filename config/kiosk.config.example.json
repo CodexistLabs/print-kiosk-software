@@ -1,7 +1,12 @@
 {
   "server": {
     "host": "0.0.0.0",
-    "port": 8080
+    "port": 8443,
+    "tls": {
+      "pfxFile": "C:/Kiosk/tls/kiosk.pfx",
+      "certFile": "",
+      "keyFile": ""
+    }
   },
   "paths": {
     "hotFolder": "C:/Kiosk/HotFolder",
@@ -44,5 +49,17 @@
     "enabled": false,
     "host": "192.168.1.50",
     "port": 9100
+  },
+  "retention": {
+    "customerDays": 90,
+    "photoDays": 30
+  },
+  "backup": {
+    "dir": "C:/Kiosk/backups",
+    "keep": 14,
+    "hour": 2
+  },
+  "logging": {
+    "keepDays": 14
   }
 }

@@ -12,6 +12,8 @@ export const EDITABLE = Object.freeze({
   sai: ['hotFolder'],
   ticketPrinter: ['enabled', 'host', 'port', 'copies'],
   photoPrinter: ['enabled', 'host', 'port'],
+  retention: ['customerDays', 'photoDays'],
+  backup: ['dir', 'keep', 'hour'],
 });
 
 export class SettingsError extends Error {
@@ -60,7 +62,7 @@ export function createSettingsService({ db, config }) {
       if (!patch || typeof patch !== 'object') throw new SettingsError('Invalid settings');
       const candidate = structuredClone(config);
       applyTo(candidate, patch);
-      for (const p of [candidate.export.sharePath, candidate.sai.hotFolder]) {
+      for (const p of [candidate.export.sharePath, candidate.sai.hotFolder, candidate.backup.dir]) {
         if (p && !path.isAbsolute(p)) throw new SettingsError('Folder paths must be full paths, e.g. \\\\SERVER\\Orders');
       }
       try {

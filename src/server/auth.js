@@ -1,5 +1,6 @@
 // Request authentication: staff login cookie, or the optional bearer token for automation.
 import crypto from 'node:crypto';
+import { tlsEnabled } from '../config.js';
 import { HttpError } from './http-utils.js';
 
 export const COOKIE = 'kiosk_staff';
@@ -72,9 +73,8 @@ export function createAuth({ config, staff }) {
       if (failures.size > 1000) for (const [k, v] of failures) if (v.resetAt <= now) failures.delete(k);
     },
     cookieHeader(token, expires) {
-      // Secure is added once the kiosk is served over HTTPS (chunk 5).
-      return `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Expires=${expires.toUTCString()}`;
+      return `${COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/;${tlsEnabled(config) ? ' Secure;' : ''} Expires=${expires.toUTCString()}`;
     },
-    clearCookieHeader: () => `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`,
+    clearCookieHeader: () => `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/;${tlsEnabled(config) ? ' Secure;' : ''} Max-Age=0`,
   };
 }

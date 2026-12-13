@@ -1,6 +1,7 @@
 // HTTP application. No framework: the API surface is small and this keeps dependencies at zero.
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import path from 'node:path';
 import { FILTERS, isFilter } from '../images/filters.js';
 import { renderFiltered } from '../images/filtered-cache.js';
@@ -150,19 +151,21 @@ export function createApp(deps) {
     throw new HttpError(404, 'Not found');
   }
 
-  const server = http.createServer(async (req, res) => {
+  const handler = async (req, res) => {
     setSecurityHeaders(res);
     try {
       await route(req, res);
     } catch (err) {
       // Our own errors carry an HTTP status; anything else is an unexpected 500.
       const status = err instanceof HttpError || (Number.isInteger(err.status) && err.status >= 400 && err.status < 500) ? err.status : 500;
-      if (status === 500) logger.error?.(`[http] ${req.method} ${req.url}: ${err.stack ?? err}`);
+      if (status === 500) logger.error?.(`[http] ${req.method} ${req.url.split('?')[0]}: ${err.stack ?? err}`);
       // Never leak internals to clients.
       if (!res.headersSent) sendJson(res, status, { error: status === 500 ? 'Internal error' : err.message });
       else res.destroy();
     }
-  });
+  };
+  // tlsOptions (key/cert or pfx) switches the kiosk to HTTPS.
+  const server = deps.tlsOptions ? https.createServer({ ...deps.tlsOptions, minVersion: 'TLSv1.2' }, handler) : http.createServer(handler);
 
   server.closeEventStreams = () => {
     for (const r of sseClients) r.end();

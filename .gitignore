@@ -17,6 +17,13 @@ npm-debug.log*
 .env.*
 !.env.example
 config/kiosk.config.json
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+backups/
 
 # Build and packaging output
 dist/

@@ -38,6 +38,7 @@
         <button data-tab="prices" class="tab admin-only">Prices</button>
         <button data-tab="settings" class="tab admin-only">Settings</button>
         <button data-tab="staff" class="tab admin-only">Staff</button>
+        <button data-tab="system" class="tab admin-only">System</button>
       </nav>
       <span id="who" class="muted"></span>
       <a class="btn ghost" href="/" target="_blank" rel="noopener">Client screen</a>
@@ -158,12 +159,24 @@
             <label class="field"><span>Printer address</span><input name="photoPrinter.host" placeholder="192.168.1.50"></label>
             <label class="field"><span>Port</span><input name="photoPrinter.port" type="number" min="1" max="65535"></label>
           </div>
+          <p class="help">The C558 needs PDF direct print switched on. Usually port 9100. The kiosk PC's Windows account needs write access to the folders above.</p>
           <h2>Print quality</h2>
           <div class="form-grid">
             <label class="field"><span>Prints DPI</span><input name="render.standardDpi" type="number" min="72" max="600"></label>
             <label class="field"><span>Large format DPI</span><input name="render.largeFormatDpi" type="number" min="72" max="600"></label>
           </div>
-          <p class="help">The C558 needs PDF direct print switched on. Usually port 9100. The kiosk PC's Windows account needs write access to both folders.</p>
+          <h2>Privacy (POPIA)</h2>
+          <div class="form-grid">
+            <label class="field"><span>Remove customer name and phone after (days)</span><input name="retention.customerDays" type="number" min="1" max="3650"></label>
+            <label class="field"><span>Delete photos after (days)</span><input name="retention.photoDays" type="number" min="1" max="3650"></label>
+          </div>
+          <p class="help">Photos for orders that are not collected yet are kept. Order numbers and totals stay for the books. Zips already on the network share are not touched: clean that folder on the same schedule.</p>
+          <h2>Backups</h2>
+          <div class="form-grid">
+            <label class="field wide"><span>Backup folder (empty = data folder on this PC)</span><span class="row"><input name="backup.dir" placeholder="\\SERVER\Backups\Kiosk"><button type="button" class="btn test-folder" data-for="backup.dir">Test</button></span></label>
+            <label class="field"><span>Keep this many daily backups</span><input name="backup.keep" type="number" min="1" max="365"></label>
+            <label class="field"><span>Back up after (hour, 0 to 23)</span><input name="backup.hour" type="number" min="0" max="23"></label>
+          </div>
           <p id="settings-status" class="muted"></p>
           <button class="btn primary" type="submit">Save settings</button>
         </form>
@@ -185,6 +198,19 @@
           </div>
           <p class="help">Staff can run sessions and orders. Admins can also change prices, settings and staff.</p>
         </form>
+      </section>
+
+      <!-- System -->
+      <section id="tab-system" class="tab-panel" hidden>
+        <div class="card">
+          <h2>System</h2>
+          <dl id="system-info" class="kv"></dl>
+          <div class="row wrap">
+            <button id="backup-now" class="btn primary" type="button">Back up now</button>
+            <button id="retention-now" class="btn" type="button">Run privacy clean-up now</button>
+          </div>
+          <p class="help">Backups copy the database (orders, prices, staff, settings) every night. Photos are not in the backup. Store backups on another PC or a NAS so a disk failure does not take both.</p>
+        </div>
       </section>
     </main>
     <p id="toast" class="toast" role="status" hidden></p>
