@@ -14,14 +14,13 @@
 - Order ticket PDF (A5) printed on the Konica Minolta C558.
 - Large-format jobs dropped into the SAi (HP Latex 110) hot folder.
 
-## Chunk 4: admin (0.4.0)
+## Chunk 4: admin (0.4.0) - done
 - Staff PIN login replacing the bearer token.
 - Price list, products and substrates editor.
 - Order list and status (new, printing, ready, collected).
 - Settings screen for paths and printers.
 - SD card import.
 - Send standard prints to the C558 from the order screen (staff release, so the right paper is loaded).
-- Order status flow and "ready for collection" SMS (optional).
 
 ## Chunk 5: hardening and deployment (1.0.0)
 - Run as a Windows service, auto start, log rotation.
@@ -32,6 +31,7 @@
 - Installer for the dedicated PC.
 
 ## Later
+- "Ready for collection" SMS or WhatsApp message (needs a provider account).
 - QR code on the ticket for quick order lookup.
 - Android wrapper app for the tablet (Capacitor or Trusted Web Activity).
 - PayGate payment integration.

@@ -18,7 +18,7 @@ before(async () => {
   env = await makeEnv();
   importFile = createImporter({ config: env.config, photos: env.photos, sessions: env.sessions, logger: silentLogger });
   exporter = createExporter({ config: env.config, orders: env.orders, photos: env.photos, logger: silentLogger });
-  server = createApp({ config: env.config, sessions: env.sessions, photos: env.photos, catalog: env.catalog, pricing: env.pricing, orders: env.orders, exporter, logger: silentLogger });
+  server = createApp({ ...env, exporter, importFile, logger: silentLogger });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });

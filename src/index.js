@@ -1,6 +1,9 @@
 // Entry point: load config, open DB, start hot folder ingest and the HTTP server.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createCatalogAdmin } from './admin/catalog-admin.js';
+import { createSettingsService } from './admin/settings.js';
+import { createStaffService } from './auth/staff.js';
 import { loadConfig } from './config.js';
 import { openDatabase } from './db/index.js';
 import { seedCatalog } from './db/seed.js';
@@ -20,6 +23,10 @@ const config = loadConfig();
 await ensureLibrary(config.paths.dataDir);
 
 const db = openDatabase(path.join(config.paths.dataDir, 'kiosk.sqlite'));
+const settings = createSettingsService({ db, config });
+settings.load(); // staff-edited settings override the config file
+const staff = createStaffService(db);
+const catalogAdmin = createCatalogAdmin(db);
 const sessions = createSessionService(db);
 const photos = createPhotoService(db);
 if (seedCatalog(db)) console.info('[kiosk] placeholder catalog and prices created');
@@ -39,11 +46,11 @@ const watcher = createHotFolderWatcher({
 watcher.events.on('error', () => {}); // already logged by the watcher
 await watcher.start();
 
-const server = createApp({ config, sessions, photos, catalog, pricing, orders, exporter, ingestEvents: watcher.events });
+const server = createApp({ config, sessions, photos, catalog, pricing, orders, exporter, staff, settings, catalogAdmin, importFile, ingestEvents: watcher.events });
 server.listen(config.server.port, config.server.host, () => {
   console.info(`[kiosk] listening on http://${config.server.host}:${config.server.port}`);
   console.info(`[kiosk] watching hot folder ${config.paths.hotFolder}`);
-  if (!config.staffToken) console.warn('[kiosk] KIOSK_STAFF_TOKEN not set: staff API is disabled');
+  if (!staff.hasUsers()) console.warn(`[kiosk] no staff accounts yet: open http://127.0.0.1:${config.server.port}/admin on this PC to create the first admin`);
 });
 
 async function shutdown(signal) {

@@ -39,5 +39,10 @@
     "host": "192.168.1.50",
     "port": 9100,
     "copies": 1
+  },
+  "photoPrinter": {
+    "enabled": false,
+    "host": "192.168.1.50",
+    "port": 9100
   }
 }

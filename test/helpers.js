@@ -8,6 +8,9 @@ import { seedCatalog } from '../src/db/seed.js';
 import { createCatalogService } from '../src/services/catalog.js';
 import { createPricingService } from '../src/services/pricing.js';
 import { createOrderService } from '../src/orders/service.js';
+import { createStaffService } from '../src/auth/staff.js';
+import { createSettingsService } from '../src/admin/settings.js';
+import { createCatalogAdmin } from '../src/admin/catalog-admin.js';
 import { ensureLibrary } from '../src/ingest/importer.js';
 import { createPhotoService } from '../src/services/photos.js';
 import { createSessionService } from '../src/services/sessions.js';
@@ -38,6 +41,9 @@ export async function makeEnv(extraOverrides = {}) {
   return {
     catalog,
     pricing,
+    staff: createStaffService(db),
+    settings: createSettingsService({ db, config }),
+    catalogAdmin: createCatalogAdmin(db),
     orders: createOrderService({ db, pricing, catalog, photos }),
     root,
     config,

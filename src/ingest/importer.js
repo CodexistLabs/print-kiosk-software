@@ -49,8 +49,8 @@ export function createImporter({ config, photos, sessions, logger = console }) {
   const dirs = libraryPaths(config.paths.dataDir);
   const { previewLongEdge, thumbLongEdge, maxInputPixels } = config.images;
 
-  return async function importFile(filePath) {
-    const ext = path.extname(filePath).toLowerCase();
+  return async function importFile(filePath, { originalName } = {}) {
+    const ext = path.extname(originalName ?? filePath).toLowerCase();
     if (!ACCEPTED_EXTENSIONS.has(ext)) throw new ImportSkipped(`Unsupported file type: ${ext || 'none'}`);
 
     const stat = await fs.lstat(filePath);
@@ -102,7 +102,7 @@ export function createImporter({ config, photos, sessions, logger = console }) {
     const active = sessions.getActive();
     const photo = photos.insert({
       sessionId: active?.id ?? null,
-      originalName: path.basename(filePath).slice(0, 255),
+      originalName: path.basename(originalName ?? filePath).slice(0, 255),
       storedName,
       sha256,
       width,
