@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const DEFAULTS = Object.freeze({
-  server: { host: '127.0.0.1', port: 8080 },
+  server: { host: '127.0.0.1', port: 8080, tls: { pfxFile: '', certFile: '', keyFile: '' } },
   paths: { hotFolder: './data/hotfolder', dataDir: './data' },
   ingest: { stableChecks: 3, stableIntervalMs: 500, maxFileBytes: 100 * 1024 * 1024 },
   images: { previewLongEdge: 1600, thumbLongEdge: 400, maxInputPixels: 100_000_000 },
@@ -14,6 +14,10 @@ const DEFAULTS = Object.freeze({
   sai: { hotFolder: '' },
   ticketPrinter: { enabled: false, host: '', port: 9100, copies: 1 },
   photoPrinter: { enabled: false, host: '', port: 9100 },
+  // POPIA: customer details are removed after customerDays, photos after photoDays (unless an order still needs them).
+  retention: { customerDays: 90, photoDays: 30 },
+  backup: { dir: '', keep: 14, hour: 2 },
+  logging: { keepDays: 14 },
 });
 
 function isPlainObject(v) {
@@ -84,7 +88,20 @@ export function validateConfig(cfg) {
     const [section, k] = key.split('.');
     if (cfg[section][k] && !/^[A-Za-z0-9.-]{1,253}$/.test(cfg[section][k])) throw new Error(`Config "${key}" must be a host name or IP address`);
   }
+  for (const key of ['pfxFile', 'certFile', 'keyFile']) assertOptionalString(`server.tls.${key}`, cfg.server.tls[key]);
+  if (cfg.server.tls.pfxFile && (cfg.server.tls.certFile || cfg.server.tls.keyFile)) throw new Error('Config "server.tls": use pfxFile or certFile + keyFile, not both');
+  if (Boolean(cfg.server.tls.certFile) !== Boolean(cfg.server.tls.keyFile)) throw new Error('Config "server.tls": certFile and keyFile go together');
+  assertInt('retention.customerDays', cfg.retention.customerDays, 1, 3650);
+  assertInt('retention.photoDays', cfg.retention.photoDays, 1, 3650);
+  assertOptionalString('backup.dir', cfg.backup.dir);
+  assertInt('backup.keep', cfg.backup.keep, 1, 365);
+  assertInt('backup.hour', cfg.backup.hour, 0, 23);
+  assertInt('logging.keepDays', cfg.logging.keepDays, 1, 365);
   return cfg;
+}
+
+export function tlsEnabled(cfg) {
+  return Boolean(cfg.server.tls.pfxFile || cfg.server.tls.certFile);
 }
 
 export function loadConfig({ file, env = process.env, overrides } = {}) {
@@ -103,6 +120,7 @@ export function loadConfig({ file, env = process.env, overrides } = {}) {
   cfg.paths.hotFolder = path.resolve(cfg.paths.hotFolder);
   cfg.paths.dataDir = path.resolve(cfg.paths.dataDir);
   cfg.staffToken = env.KIOSK_STAFF_TOKEN ?? '';
+  cfg.tlsPassphrase = env.KIOSK_TLS_PASSPHRASE ?? '';
 
   return validateConfig(cfg);
 }

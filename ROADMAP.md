@@ -22,15 +22,17 @@
 - SD card import.
 - Send standard prints to the C558 from the order screen (staff release, so the right paper is loaded).
 
-## Chunk 5: hardening and deployment (1.0.0)
-- Run as a Windows service, auto start, log rotation.
-- Kiosk lockdown (Edge kiosk mode or Android lock task mode on the tablet).
-- HTTPS on the LAN.
-- Database and library backups.
+## Chunk 5: hardening and deployment (1.0.0) - done
+- Runs at boot from a Windows scheduled task with restart and watchdog, daily log files.
+- Kiosk lockdown: Assigned Access or Edge full screen on the PC, screen pinning on the tablet.
+- HTTPS on the LAN with a private root certificate.
+- Nightly database backups.
 - POPIA: retention period and auto-delete for customer details and photos.
 - Installer for the dedicated PC.
 
 ## Later
+- Clean old order zips on the network share on the same POPIA schedule (needs the shop's agreement on the share folder).
+- Signed installer package (MSI) instead of the PowerShell script.
 - "Ready for collection" SMS or WhatsApp message (needs a provider account).
 - QR code on the ticket for quick order lookup.
 - Android wrapper app for the tablet (Capacitor or Trusted Web Activity).

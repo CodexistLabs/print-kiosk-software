@@ -2,6 +2,23 @@
 
 All notable changes to this project are documented here. Versions follow semantic versioning.
 
+## [1.0.0] - 2026-12-13
+
+### Added
+- HTTPS: `server.tls` (PFX or PEM) with TLS 1.2 minimum; the staff cookie is marked `Secure` when HTTPS is on.
+- POPIA retention: customer name and phone removed from orders after 90 days (local zip and ticket copies deleted too), closed session labels cleared, photos deleted after 30 days unless an uncollected order still needs them. Runs every 6 hours; both periods editable in Admin > Settings.
+- Nightly database backups with SQLite's online backup API, one per day after a set hour, oldest pruned (keep 14). Backup folder editable and testable in Admin > Settings.
+- Admin > System tab: version, uptime, HTTPS status, disk space, counts, last backup, last clean-up, last problem; Back up now and Run privacy clean-up now.
+- Daily log files in `data/logs`, one line per entry, kept 14 days. Crashes are logged and the process exits so it is restarted cleanly.
+- Windows installer (`scripts/windows/install.ps1`): dependencies, folders with tight permissions, private root CA plus HTTPS certificate for the PC's name and IPs, config and `.env`, firewall rule for private networks only, and a scheduled task that starts at boot, restarts on failure and has a 5-minute watchdog. Plus `uninstall.ps1` (keeps data unless `-RemoveData`) and `kiosk-browser.ps1` (Edge full screen at sign-in).
+- `docs/DEPLOYMENT.md`: PC set-up, accounts, install, tablet certificate and screen pinning, Assigned Access, backup restore, POPIA notes, updates, troubleshooting.
+- Config: `server.tls`, `retention`, `backup`, `logging`. Env: `KIOSK_TLS_PASSPHRASE`.
+
+### Changed
+- Requires Node.js 22.16 or newer (online SQLite backup API).
+- Server errors log the path without the query string.
+- `.gitignore` also excludes certificates, keys and backups.
+
 ## [0.4.0] - 2026-12-12
 
 ### Added
