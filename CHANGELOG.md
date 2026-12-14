@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. Versions follow semantic versioning.
 
+## [1.1.0] - 2026-12-14
+
+### Changed
+- First-run catalog now uses the EMK Links Size & Price Guide (December 2026) instead of placeholder prices. Prices are assumed VAT inclusive.
+  - Standard photo prints: A5 R350, A4 R450, A3 R650. Jumbo keeps its placeholder price (R8) until the shop confirms it.
+  - Large format photo paper: A2 R750, A1 R900, A0 R1,500, 100 x 150 cm R2,250 (board rate of R1,500 per m2).
+  - Canvas, print and stretch: A5 R650, A4 R850, A3 R1,100, A2 R1,300, A1 R2,050, A0 R3,500, 100 x 150 cm R3,750 (board rate of R2,500 per m2).
+- New large format sizes A5, A4 and A3 for canvas.
+- Sizes and materials that are not on the board (13 x 18, 15 x 20, 20 x 25, 20 x 30, 60 x 90 cm; glass, metal, textured wallpaper, vinyl) are created hidden and without prices, so switching one on never shows a guessed price.
+- Start-up log names the price list the catalog was created from.
+
+### Notes
+- The catalog is only created on an empty database. An existing install keeps its current prices: enter the new ones in Admin > Prices, or start from a fresh database before go-live.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

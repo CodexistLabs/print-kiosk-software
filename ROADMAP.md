@@ -30,6 +30,14 @@
 - POPIA: retention period and auto-delete for customer details and photos.
 - Installer for the dedicated PC.
 
+## 1.1.0: EMK Links price list - done
+- Real prices for photo paper and canvas from the shop's price board.
+
+## Proposed: framing and finishing options (needs schema change, not started)
+- Add-on options per order line (frame colour tier, canvas bar depth 25/35/50 mm, matt board, stand-off set, boxing), priced per unit or per m2, in a new `options` table with a price rule (fixed, per m2, or "from" price for staff to confirm).
+- Per-m2 pricing for custom sizes on the client screen, with a minimum charge.
+- Quote-only items (glass print, mirrors, wallpaper, graphic design) shown as "staff will confirm the price" instead of a fixed total.
+
 ## Later
 - Clean old order zips on the network share on the same POPIA schedule (needs the shop's agreement on the share folder).
 - Signed installer package (MSI) instead of the PowerShell script.

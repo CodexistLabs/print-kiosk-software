@@ -20,13 +20,20 @@ before(async () => {
 });
 after(async () => { await env.cleanup(); });
 
-test('placeholder catalog has standard sizes jumbo to A3 and large format substrates', () => {
+test('catalog follows the EMK Links price list', () => {
   const standard = catalog.products.filter((p) => p.category === 'standard').map((p) => p.code);
-  assert.equal(standard[0], 'jumbo');
-  assert.equal(standard.at(-1), 'a3');
-  const a1 = byCode('lf_a1');
-  const names = a1.prices.map((p) => catalog.substrates.find((s) => s.id === p.substrateId).code);
-  for (const code of ['canvas', 'glass', 'metal', 'textured_wallpaper']) assert.ok(names.includes(code), code);
+  assert.deepEqual(standard, ['jumbo', 'a5', 'a4', 'a3'], 'sizes not on the board are hidden');
+  const price = (code, s) => byCode(code)?.prices.find((p) => p.substrateId === sub(s)?.id)?.priceCents ?? null;
+  assert.equal(price('a5', 'photo_paper'), 35000);
+  assert.equal(price('a4', 'photo_paper'), 45000);
+  assert.equal(price('a3', 'photo_paper'), 65000);
+  assert.equal(price('lf_a2', 'photo_paper'), 75000);
+  assert.equal(price('lf_a1', 'photo_paper'), 90000);
+  assert.equal(price('lf_a0', 'photo_paper'), 150000);
+  assert.deepEqual(['lf_a5', 'lf_a4', 'lf_a3', 'lf_a2', 'lf_a1', 'lf_a0'].map((c) => price(c, 'canvas')), [65000, 85000, 110000, 130000, 205000, 350000]);
+  assert.equal(price('lf_a3', 'photo_paper'), null, 'A3 to A5 photo prints are standard prints');
+  assert.deepEqual(catalog.substrates.map((s) => s.code), ['photo_paper', 'canvas'], 'unpriced materials are hidden');
+  assert.equal(byCode('lf_60x90'), undefined);
   assert.equal(catalog.vatRatePercent, 15);
 });
 
@@ -35,9 +42,9 @@ test('quote totals lines and splits out VAT', () => {
     { photoId: photo.id, productId: byCode('jumbo').id, substrateId: sub('photo_paper').id, quantity: 3 },
     { photoId: photo.id, productId: byCode('a4').id, substrateId: sub('photo_paper').id, quantity: 1, filter: 'bw', fit: 'fit' },
   ], { sessionId: session.id });
-  assert.equal(q.totalCents, 3 * 800 + 4500);
+  assert.equal(q.totalCents, 3 * 800 + 45000);
   assert.equal(q.itemCount, 4);
-  assert.equal(q.vatCents, vatPortion(6900, 15));
+  assert.equal(q.vatCents, vatPortion(47400, 15));
   assert.equal(q.vatCents + q.exVatCents, q.totalCents);
   assert.equal(q.lines[1].filter, 'bw');
 });
@@ -56,7 +63,7 @@ test('large format quotes use the substrate price', () => {
 });
 
 test('standard sizes cannot be ordered on large format substrates', () => {
-  assert.throws(() => env.pricing.quote([{ photoId: photo.id, productId: byCode('a4').id, substrateId: sub('glass').id, quantity: 1 }], { sessionId: session.id }), /not available/);
+  assert.throws(() => env.pricing.quote([{ photoId: photo.id, productId: byCode('a4').id, substrateId: sub('canvas').id, quantity: 1 }], { sessionId: session.id }), /not available/);
 });
 
 test('invalid input is rejected', () => {
