@@ -33,10 +33,15 @@
 ## 1.1.0: EMK Links price list - done
 - Real prices for photo paper and canvas from the shop's price board.
 
-## Proposed: framing and finishing options (needs schema change, not started)
-- Add-on options per order line (frame colour tier, canvas bar depth 25/35/50 mm, matt board, stand-off set, boxing), priced per unit or per m2, in a new `options` table with a price rule (fixed, per m2, or "from" price for staff to confirm).
-- Per-m2 pricing for custom sizes on the client screen, with a minimum charge.
-- Quote-only items (glass print, mirrors, wallpaper, graphic design) shown as "staff will confirm the price" instead of a fixed total.
+## 1.2.0: VAT basis, custom sizes, frames and extras - done
+- Prices entered ex or incl VAT, client always sees incl VAT.
+- Custom sizes per m² with limits and a price floor, including glass print (R12,500/m²).
+- Frames per metre, extras per item/metre/m².
+
+## Next (waiting on the shop)
+- Canvas bar depth (25, 35, 50 mm) as a choice, once the shop says which depth the canvas prices include.
+- Jumbo price, matt board and stand-off set pricing, wallpaper rate.
+- Quote-only items (mirrors, boxing, graphic design) shown as "staff will confirm the price".
 
 ## Later
 - Clean old order zips on the network share on the same POPIA schedule (needs the shop's agreement on the share folder).

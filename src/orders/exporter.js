@@ -36,6 +36,7 @@ function orderSummary(order, lines, timeZone) {
     l.category === 'large_format' ? ` on ${l.substrate_name}` : '',
     l.filter !== 'none' ? `, filter ${l.filter}` : '',
     l.fit === 'fit' ? ', white border' : '',
+    l.addons ? `, ${l.addons}` : '',
     `  (${l.photo_name})  ${formatRand(l.line_cents)}`,
   ].join(''));
   return [

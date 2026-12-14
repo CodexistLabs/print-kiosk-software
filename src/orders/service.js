@@ -8,7 +8,7 @@ function dayStamp(now) {
   return `${y}${m}${d}`;
 }
 
-export function createOrderService({ db, pricing, catalog, photos }) {
+export function createOrderService({ db, pricing, photos }) {
   const q = {
     byId: db.prepare('SELECT * FROM orders WHERE id = ?'),
     byRequest: db.prepare('SELECT * FROM orders WHERE request_id = ?'),
@@ -17,8 +17,8 @@ export function createOrderService({ db, pricing, catalog, photos }) {
                           item_count, total_cents, vat_cents, vat_rate)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     insertLine: db.prepare(`INSERT INTO order_lines (order_id, line_no, photo_id, photo_name, product_code, product_name, category,
-                              width_mm, height_mm, substrate_code, substrate_name, filter, fit, quantity, unit_cents, line_cents)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+                              width_mm, height_mm, substrate_code, substrate_name, filter, fit, quantity, unit_cents, line_cents, addons)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     lines: db.prepare('SELECT * FROM order_lines WHERE order_id = ? ORDER BY line_no'),
     setExport: db.prepare('UPDATE orders SET export_status = ?, export_error = ?, export_path = COALESCE(?, export_path) WHERE id = ?'),
     pendingExports: db.prepare("SELECT id FROM orders WHERE export_status IN ('pending', 'processing') ORDER BY id"),
@@ -82,11 +82,9 @@ export function createOrderService({ db, pricing, catalog, photos }) {
         const orderId = Number(lastInsertRowid);
 
         quote.lines.forEach((l, i) => {
-          const product = catalog.product(l.productId);
-          const substrate = catalog.substrate(l.substrateId);
           const photo = photos.get(l.photoId);
-          q.insertLine.run(orderId, i + 1, l.photoId, photo.original_name, product.code, product.name, product.category,
-            product.width_mm, product.height_mm, substrate.code, substrate.name, l.filter, l.fit, l.quantity, l.unitCents, l.lineCents);
+          q.insertLine.run(orderId, i + 1, l.photoId, photo.original_name, l.productCode, l.productName, l.category,
+            l.widthMm, l.heightMm, l.substrateCode, l.substrateName, l.filter, l.fit, l.quantity, l.unitCents, l.lineCents, l.addons);
         });
         db.exec('COMMIT');
         return { order: q.byId.get(orderId), created: true };

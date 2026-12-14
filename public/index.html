@@ -64,6 +64,27 @@
 
         <h3>Size</h3>
         <div id="sizes" class="sizes" role="radiogroup" aria-label="Size"></div>
+        <div id="custom-size" class="custom-size" hidden>
+          <label class="field">
+            <span>Width (cm)</span>
+            <input id="custom-w" type="number" inputmode="decimal" min="10" step="0.1">
+          </label>
+          <label class="field">
+            <span>Height (cm)</span>
+            <input id="custom-h" type="number" inputmode="decimal" min="10" step="0.1">
+          </label>
+          <p id="custom-error" class="error" hidden></p>
+        </div>
+
+        <div id="frame-group" hidden>
+          <h3>Frame</h3>
+          <div id="frames" class="chips" role="radiogroup" aria-label="Frame"></div>
+        </div>
+
+        <div id="extras-group" hidden>
+          <h3>Extras</h3>
+          <div id="extras" class="chips" aria-label="Extras"></div>
+        </div>
 
         <h3>Fit</h3>
         <div id="fits" class="chips" role="radiogroup" aria-label="Fit">

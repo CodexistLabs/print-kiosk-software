@@ -8,6 +8,14 @@ function newKey() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
+// The fields the server needs to price a line. Empty choices are left out.
+export function toQuoteItem({ photoId, productId, custom, substrateId, frameId, extraIds, filter, fit, quantity }) {
+  return {
+    photoId, productId: productId ?? undefined, custom: custom ?? undefined, substrateId,
+    frameId: frameId ?? undefined, extraIds: extraIds ?? [], filter, fit, quantity,
+  };
+}
+
 export function createBasket(onChange) {
   let sessionId = null;
   let lines = [];
@@ -18,7 +26,10 @@ export function createBasket(onChange) {
   }
 
   function sameSpec(a, b) {
-    return a.photoId === b.photoId && a.productId === b.productId && a.substrateId === b.substrateId && a.filter === b.filter && a.fit === b.fit;
+    return a.photoId === b.photoId && (a.productId ?? null) === (b.productId ?? null) && a.substrateId === b.substrateId
+      && a.filter === b.filter && a.fit === b.fit && (a.frameId ?? null) === (b.frameId ?? null)
+      && (a.custom?.widthMm ?? null) === (b.custom?.widthMm ?? null) && (a.custom?.heightMm ?? null) === (b.custom?.heightMm ?? null)
+      && (a.extraIds ?? []).join(',') === (b.extraIds ?? []).join(',');
   }
 
   return {

@@ -1,16 +1,18 @@
 // First-run catalog, loaded only into an empty database. Staff edit everything later in Admin > Prices.
 // Prices come from the EMK Links "Size & Price Guide" board (December 2026).
-// All prices are ZAR, VAT inclusive, in cents. The board does not say whether VAT is included; inclusive is assumed.
+// All prices are ZAR cents EXCLUDING VAT (the shop confirmed the board is ex VAT, pending a final check).
+// The prices_include_vat setting says how stored prices are read; the client screen always shows the VAT-inclusive price.
 //
 // Inactive items are created without prices so that switching one on in the admin screen never shows a guessed price.
 
-export const PRICE_LIST = 'EMK Links Size & Price Guide, December 2026';
+export const PRICE_LIST = 'EMK Links Size & Price Guide, December 2026 (ex VAT)';
 
 export const SEED_SUBSTRATES = [
   { code: 'photo_paper', name: 'Photo paper', description: 'Photo paper print' },
   { code: 'canvas', name: 'Canvas', description: 'Canvas print, stretched on a wooden frame' },
-  // Not on the board as a print price per size. Kept hidden until the shop confirms how to price them.
-  { code: 'glass', name: 'Glass', description: 'Printed glass with wall mount', active: false },
+  // Glass print is sold in custom sizes only, at R12,500 per m2 (see SEED_RATES).
+  { code: 'glass', name: 'Glass print', description: 'Photo printed on glass, made to your size' },
+  // Not on the board. Kept hidden until the shop confirms how to price them.
   { code: 'metal', name: 'Metal', description: 'Brushed aluminium panel', active: false },
   { code: 'textured_wallpaper', name: 'Textured wallpaper', description: 'Textured wall covering', active: false },
   { code: 'vinyl', name: 'Vinyl', description: 'Self-adhesive vinyl', active: false },
@@ -43,7 +45,57 @@ export const SEED_PRODUCTS = [
   { code: 'lf_100x150', category: 'large_format', name: '100 x 150 cm', w: 1000, h: 1500, prices: { photo_paper: 225000, canvas: 375000 } },
 ];
 
+// Custom sizes, per square metre (board: photo paper R1500/m2, canvas R2500/m2). Max sizes suit the HP Latex 110 (1.37 m roll).
+export const SEED_RATES = [
+  { substrate: 'photo_paper', perSqm: 150000, min: 0, maxShort: 1300, maxLong: 3000 },
+  { substrate: 'canvas', perSqm: 250000, min: 0, maxShort: 1300, maxLong: 3000 },
+  { substrate: 'glass', perSqm: 1250000, min: 0, maxShort: 1300, maxLong: 3000 },
+];
+
+// Frames are priced per metre of frame (the print's perimeter). Extras per item or per m2.
+export const SEED_ADDONS = [
+  { code: 'frame_lime', kind: 'frame', name: 'Lime', unit: 'metre', price: 130000 },
+  { code: 'frame_pink', kind: 'frame', name: 'Pink', unit: 'metre', price: 165000 },
+  { code: 'frame_purple', kind: 'frame', name: 'Purple', unit: 'metre', price: 200000 },
+  { code: 'frame_blue', kind: 'frame', name: 'Blue', unit: 'metre', price: 230000 },
+  { code: 'frame_green', kind: 'frame', name: 'Green', unit: 'metre', price: 300000 },
+  { code: 'frame_red', kind: 'frame', name: 'Red', unit: 'metre', price: 380000 },
+  { code: 'clear_glass', kind: 'extra', name: 'Clear glass', description: 'Glass in front of the print', unit: 'sqm', price: 160000, needsFrame: true },
+  { code: 'art_glass', kind: 'extra', name: 'Art glass', description: 'Anti-reflective art glass', unit: 'sqm', price: 350000, needsFrame: true },
+  // Unit on the board is unclear, hidden until confirmed.
+  { code: 'matt_board', kind: 'extra', name: 'Matt board', unit: 'item', price: 50000, needsFrame: true, active: false },
+  { code: 'stand_off', kind: 'extra', name: 'Stand-off set', description: 'Wall stand-offs', unit: 'item', price: 30000, active: false },
+];
+
+// Frames, extras and custom size rates. Runs on its own so that databases created before 1.2.0 get them too.
+function seedAddons(db) {
+  const { n } = db.prepare('SELECT COUNT(*) AS n FROM addons').get();
+  if (n > 0) return false;
+  const ins = db.prepare('INSERT INTO addons (code, kind, name, description, unit, price_cents, needs_frame, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  const sub = db.prepare('SELECT id FROM substrates WHERE code = ?');
+  const insRate = db.prepare('INSERT OR IGNORE INTO substrate_rates (substrate_id, per_sqm_cents, min_cents, max_short_mm, max_long_mm) VALUES (?, ?, ?, ?, ?)');
+  SEED_ADDONS.forEach((a, i) => ins.run(a.code, a.kind, a.name, a.description ?? null, a.unit, a.price, a.needsFrame ? 1 : 0, a.active === false ? 0 : 1, i));
+  for (const r of SEED_RATES) {
+    const s = sub.get(r.substrate);
+    if (s) insRate.run(s.id, r.perSqm, r.min, r.maxShort, r.maxLong);
+  }
+  return true;
+}
+
 export function seedCatalog(db) {
+  db.exec('BEGIN');
+  try {
+    const created = seedProducts(db);
+    const addons = seedAddons(db);
+    db.exec('COMMIT');
+    return created || addons;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+function seedProducts(db) {
   const { n } = db.prepare('SELECT COUNT(*) AS n FROM products').get();
   if (n > 0) return false;
 
@@ -51,27 +103,22 @@ export function seedCatalog(db) {
   const insProd = db.prepare('INSERT INTO products (code, category, name, width_mm, height_mm, active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)');
   const insPrice = db.prepare('INSERT INTO prices (product_id, substrate_id, price_cents) VALUES (?, ?, ?)');
 
-  db.exec('BEGIN');
-  try {
-    const subIds = {};
-    SEED_SUBSTRATES.forEach((s, i) => {
-      subIds[s.code] = Number(insSub.run(s.code, s.name, s.description, s.active === false ? 0 : 1, i).lastInsertRowid);
-    });
+  const subIds = {};
+  SEED_SUBSTRATES.forEach((s, i) => {
+    subIds[s.code] = Number(insSub.run(s.code, s.name, s.description, s.active === false ? 0 : 1, i).lastInsertRowid);
+  });
 
-    SEED_PRODUCTS.forEach((p, i) => {
-      const productId = Number(insProd.run(p.code, p.category, p.name, p.w, p.h, p.active === false ? 0 : 1, i).lastInsertRowid);
-      for (const [code, cents] of Object.entries(p.prices ?? {})) {
-        if (!(code in subIds)) throw new Error(`Unknown substrate ${code} for ${p.code}`);
-        insPrice.run(productId, subIds[code], cents);
-      }
-    });
+  SEED_PRODUCTS.forEach((p, i) => {
+    const productId = Number(insProd.run(p.code, p.category, p.name, p.w, p.h, p.active === false ? 0 : 1, i).lastInsertRowid);
+    for (const [code, cents] of Object.entries(p.prices ?? {})) {
+      if (!(code in subIds)) throw new Error(`Unknown substrate ${code} for ${p.code}`);
+      insPrice.run(productId, subIds[code], cents);
+    }
+  });
 
-    db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('vat_rate_percent', '15')").run();
-    db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('currency', 'ZAR')").run();
-    db.exec('COMMIT');
-    return true;
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('vat_rate_percent', '15')").run();
+  db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('currency', 'ZAR')").run();
+  // New installs: the price list above is ex VAT. Older databases have no row and stay VAT inclusive.
+  db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES ('prices_include_vat', '0')").run();
+  return true;
 }

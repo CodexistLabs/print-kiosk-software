@@ -95,6 +95,11 @@ h3 { margin: 18px 0 8px; font-size: 0.85rem; text-transform: uppercase; letter-s
 
 .sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .size { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 56px; padding: 8px 12px; border-radius: var(--kiosk-radius); border: 1px solid var(--kiosk-border); background: var(--kiosk-surface-2); color: var(--kiosk-text); font: inherit; text-align: left; cursor: pointer; }
+.custom-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
+.custom-size input { width: 100%; min-width: 0; box-sizing: border-box; }
+.custom-size .error { grid-column: 1 / -1; }
+.chip small { opacity: 0.8; margin-left: 6px; }
+.chip:disabled { opacity: 0.45; cursor: not-allowed; }
 .size.active { border-color: var(--kiosk-accent); background: color-mix(in srgb, var(--kiosk-accent) 22%, var(--kiosk-surface-2)); }
 .size-price { color: var(--kiosk-muted); font-size: 0.9rem; }
 

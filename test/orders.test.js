@@ -176,6 +176,25 @@ test('order numbers count up per day', () => {
   assert.match(order.order_number, /-002$/);
 });
 
+test('custom sizes, frames and extras are kept on the order line', () => {
+  const sessionId = env.sessions.getActive().id;
+  const cat = env.catalog.publicCatalog();
+  const canvas = cat.substrates.find((s) => s.code === 'canvas');
+  const glass = cat.extras.find((x) => x.code === 'clear_glass');
+  const { order } = env.orders.create({
+    requestId: 'req-0009-abcdef', customer: { name: 'Sam Lee', phone: '0821112222', pickupAt: futureIso() },
+    items: [{ photoId: photoA.id, custom: { widthMm: 1100, heightMm: 1200 }, substrateId: canvas.id, frameId: cat.frames[0].id, extraIds: [glass.id], quantity: 1, filter: 'none', fit: 'fill' }],
+  }, { sessionId });
+  const [l] = env.orders.lines(order.id);
+  assert.equal(l.product_code, 'custom');
+  assert.equal(l.product_name, 'Custom 110 x 120 cm');
+  assert.equal(l.width_mm, 1100);
+  assert.equal(l.height_mm, 1200);
+  assert.equal(l.substrate_code, 'canvas');
+  assert.equal(l.addons, 'Frame: Lime; Clear glass');
+  assert.equal(order.total_cents, l.line_cents);
+});
+
 test('an unreachable share marks the export failed without losing the order', async () => {
   const blocked = path.join(env.root, 'blocked');
   await fs.writeFile(blocked, 'not a directory');

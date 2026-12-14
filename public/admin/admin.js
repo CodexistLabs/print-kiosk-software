@@ -222,7 +222,8 @@ async function openOrder(id) {
       el('thead', {}, el('tr', {}, ...['', 'Item', 'Material', 'Filter', 'Fit', 'Qty', 'Amount'].map((h) => el('th', { text: h })))),
       el('tbody', {}, ...lines.map((l) => el('tr', {},
         el('td', {}, l.thumbUrl ? el('img', { class: 'mini', src: l.thumbUrl, alt: '' }) : ''),
-        el('td', { text: l.productName }), el('td', { text: l.category === 'large_format' ? l.substrateName : 'Photo paper' }),
+        el('td', {}, el('div', { text: l.productName }), l.addons ? el('div', { class: 'muted small', text: l.addons }) : ''),
+        el('td', { text: l.category === 'large_format' ? l.substrateName : 'Photo paper' }),
         el('td', { text: l.filter === 'none' ? '' : l.filter }), el('td', { text: l.fit === 'fit' ? 'Border' : 'Fill' }),
         el('td', { text: String(l.quantity) }), el('td', { text: money(l.lineCents) }))))),
     el('div', { class: 'row wrap' },
@@ -266,6 +267,10 @@ async function loadPrices() {
   if (!data) return;
   state.catalog = data;
   $('vat-rate').value = data.vatRatePercent;
+  $('vat-basis').value = data.pricesIncludeVat ? '1' : '0';
+  $('vat-help').textContent = data.pricesIncludeVat
+    ? 'Prices below include VAT and are shown to clients as entered. Clear a price to stop offering that size. Changes save as soon as you leave the box.'
+    : `Prices below exclude VAT. The client screen adds ${data.vatRatePercent}% VAT. Clear a price to stop offering that size. Changes save as soon as you leave the box.`;
   const price = (p, s) => data.prices.find((x) => x.productId === p && x.substrateId === s)?.priceCents;
   const paper = data.substrates.find((s) => s.code === 'photo_paper');
 
@@ -282,9 +287,65 @@ async function loadPrices() {
   $('lf-rows').replaceChildren(...data.products.filter((p) => p.category === 'large_format').map((p) => el('tr', {},
     el('td', { text: `${p.name}` }), el('td', {}, activeToggle(p)),
     ...subs.map((s) => el('td', {}, priceInput(p.id, s.id, price(p.id, s.id)))))));
+
+  // Custom size rates, one row per material.
+  $('rate-rows').replaceChildren(...subs.map((s) => {
+    const r = data.customRates.find((x) => x.substrateId === s.id);
+    const per = el('input', { class: 'num price', inputmode: 'decimal', value: centsToRand(r?.perSqmCents), 'aria-label': `Rate per m2 for ${s.name}` });
+    const min = el('input', { class: 'num price', inputmode: 'decimal', value: centsToRand(r?.minCents ?? 0), 'aria-label': 'Minimum charge' });
+    const short = el('input', { class: 'num', type: 'number', min: '100', max: '5000', value: String(r?.maxShortMm ?? 1300), 'aria-label': 'Largest short side in mm' });
+    const long = el('input', { class: 'num', type: 'number', min: '100', max: '5000', value: String(r?.maxLongMm ?? 3000), 'aria-label': 'Largest long side in mm' });
+    const save = async () => {
+      const perCents = randToCents(per.value);
+      const minCents = randToCents(min.value) ?? 0;
+      if (Number.isNaN(perCents) || Number.isNaN(minCents)) { toast('Enter amounts like 1500.00', true); return; }
+      await attempt(() => api('PUT', '/api/admin/rates', {
+        substrateId: s.id, perSqmCents: perCents, minCents, maxShortMm: Number(short.value), maxLongMm: Number(long.value),
+      }), perCents === null ? 'Custom sizes switched off' : 'Rate saved');
+    };
+    for (const input of [per, min, short, long]) input.addEventListener('change', save);
+    return el('tr', {}, el('td', { text: s.active ? s.name : `${s.name} (not on sale)` }), el('td', {}, per), el('td', {}, min), el('td', {}, short), el('td', {}, long));
+  }));
+
+  // Frames and extras.
+  const unitNames = { metre: 'per metre', sqm: 'per m²', item: 'per item' };
+  const putAddon = (a, patch, ok = 'Saved') => attempt(() => api('PUT', `/api/admin/addons/${a.id}`, patch), ok);
+  $('addon-rows').replaceChildren(...data.addons.map((a) => {
+    const priceBox = el('input', { class: 'num price', inputmode: 'decimal', value: centsToRand(a.priceCents), 'aria-label': `Price for ${a.name}` });
+    priceBox.addEventListener('change', () => {
+      const cents = randToCents(priceBox.value);
+      if (cents === null || Number.isNaN(cents)) { toast('Enter a price like 1300.00', true); return; }
+      putAddon(a, { priceCents: cents }, 'Price saved');
+    });
+    const unitSel = el('select', { onchange: (e) => putAddon(a, { unit: e.target.value }) },
+      ...Object.entries(unitNames).map(([v, label]) => el('option', { value: v, selected: a.unit === v }, label)));
+    const nameBox = el('input', { value: a.name, maxlength: '60', 'aria-label': 'Name', onchange: (e) => putAddon(a, { name: e.target.value }) });
+    return el('tr', {},
+      el('td', { text: a.kind === 'frame' ? 'Frame' : 'Extra' }), el('td', {}, nameBox), el('td', {}, unitSel), el('td', {}, priceBox),
+      el('td', {}, a.kind === 'extra' ? el('input', { type: 'checkbox', checked: a.needsFrame, onchange: (e) => putAddon(a, { needsFrame: e.target.checked }) }) : ''),
+      el('td', {}, el('input', { type: 'checkbox', checked: a.active, onchange: (e) => putAddon(a, { active: e.target.checked }) })));
+  }));
 }
 
-$('vat-rate').addEventListener('change', (e) => attempt(() => api('PUT', '/api/admin/vat', { vatRatePercent: Number(e.target.value) }), 'VAT rate saved'));
+$('vat-basis').addEventListener('change', async (e) => {
+  const ok = await attempt(() => api('PUT', '/api/admin/vat', { pricesIncludeVat: e.target.value === '1' }), 'Saved. Client prices updated.');
+  if (ok) loadPrices();
+});
+
+$('add-addon').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  const cents = randToCents(f.get('price'));
+  if (cents === null || Number.isNaN(cents)) { toast('Enter a price like 1300.00', true); return; }
+  const ok = await attempt(() => api('POST', '/api/admin/addons', {
+    kind: f.get('kind'), name: f.get('name'), code: String(f.get('code')).toLowerCase().replace(/[^a-z0-9_]/g, '_'), unit: f.get('unit'), priceCents: cents,
+  }), 'Added');
+  if (ok) { e.target.reset(); loadPrices(); }
+});
+
+$('vat-rate').addEventListener('change', async (e) => {
+  if (await attempt(() => api('PUT', '/api/admin/vat', { vatRatePercent: Number(e.target.value) }), 'VAT rate saved')) loadPrices();
+});
 
 $('add-size').addEventListener('submit', async (e) => {
   e.preventDefault();
