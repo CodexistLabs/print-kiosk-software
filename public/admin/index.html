@@ -98,14 +98,38 @@
       <!-- Prices -->
       <section id="tab-prices" class="tab-panel" hidden>
         <div class="card">
-          <div class="row spread"><h2>Prints</h2><label class="row tight">VAT % <input id="vat-rate" type="number" min="0" max="50" step="0.01" class="num"></label></div>
-          <p class="help">All prices include VAT. Clear a price to stop offering that size. Changes save as soon as you leave the box.</p>
+          <div class="row spread"><h2>Prints</h2>
+            <div class="row tight wrap">
+              <label class="row tight">Prices are entered
+                <select id="vat-basis"><option value="0">excluding VAT</option><option value="1">including VAT</option></select></label>
+              <label class="row tight">VAT % <input id="vat-rate" type="number" min="0" max="50" step="0.01" class="num"></label>
+            </div>
+          </div>
+          <p class="help" id="vat-help">Clear a price to stop offering that size. Changes save as soon as you leave the box.</p>
           <table class="table"><thead><tr><th>Size</th><th>Width x height (mm)</th><th>On sale</th><th>Price (R)</th></tr></thead><tbody id="standard-rows"></tbody></table>
         </div>
         <div class="card">
           <h2>Large format</h2>
           <p class="help">Each box is the price of that size on that material. Leave a box empty if you do not offer the combination.</p>
           <div class="scroll"><table class="table"><thead id="lf-head"></thead><tbody id="lf-rows"></tbody></table></div>
+        </div>
+        <div class="card">
+          <h2>Custom sizes</h2>
+          <p class="help">Give a material a rate per square metre to let clients type in their own size. The price is the rate times the area, but never less than the minimum charge or the cheapest fixed size above that the custom size fits inside. Clear the rate to switch custom sizes off for that material.</p>
+          <div class="scroll"><table class="table"><thead><tr><th>Material</th><th>Rate per m² (R)</th><th>Minimum charge (R)</th><th>Largest short side (mm)</th><th>Largest long side (mm)</th></tr></thead><tbody id="rate-rows"></tbody></table></div>
+        </div>
+        <div class="card">
+          <h2>Frames and extras</h2>
+          <p class="help">A client picks one frame and any extras per print. "Per metre" is charged on the print's perimeter (all four sides), "per m²" on its area, "per item" once per print. Extras marked "needs frame" (like glass) are only offered with a frame.</p>
+          <div class="scroll"><table class="table"><thead><tr><th>Type</th><th>Name</th><th>Charged</th><th>Price (R)</th><th>Needs frame</th><th>On sale</th></tr></thead><tbody id="addon-rows"></tbody></table></div>
+          <form id="add-addon" class="row wrap">
+            <select name="kind"><option value="frame">Frame</option><option value="extra">Extra</option></select>
+            <input name="name" placeholder="Name, e.g. Black oak" maxlength="60" required>
+            <input name="code" placeholder="Code, e.g. frame_black_oak" maxlength="30" required>
+            <select name="unit"><option value="metre">per metre</option><option value="sqm">per m²</option><option value="item">per item</option></select>
+            <input name="price" inputmode="decimal" placeholder="Price (R)" class="num" required>
+            <button class="btn primary" type="submit">Add</button>
+          </form>
         </div>
         <div class="grid2">
           <form id="add-size" class="card">

@@ -167,7 +167,7 @@ test('prices, sizes and materials can be edited and show on the client', async (
   await call('PUT', `/api/admin/products/${all.products.find((p) => p.code === 'jumbo').id}`, { who: 'admin', body: { active: false } });
 
   const pub = (await call('GET', '/api/catalog')).json;
-  assert.equal(pub.products.find((p) => p.code === 'a4').prices[0].priceCents, 5500);
+  assert.equal(pub.products.find((p) => p.code === 'a4').prices[0].priceCents, 6325, 'ex VAT price plus 15%');
   assert.ok(pub.products.some((p) => p.code === 'square_20'));
   assert.ok(!pub.products.some((p) => p.code === 'jumbo'), 'inactive sizes are hidden');
   assert.ok(pub.substrates.some((s) => s.code === 'acrylic'));
@@ -176,8 +176,45 @@ test('prices, sizes and materials can be edited and show on the client', async (
   assert.ok(!(await call('GET', '/api/catalog')).json.products.some((p) => p.code === 'a4'), 'removing the only price hides the size');
   await call('PUT', '/api/admin/prices', { who: 'admin', body: { productId: a4.id, substrateId: paper.id, priceCents: 5500 } });
 
+  assert.equal((await call('PUT', '/api/admin/vat', { who: 'admin', body: { pricesIncludeVat: true } })).status, 200);
+  assert.equal((await call('GET', '/api/catalog')).json.products.find((p) => p.code === 'a4').prices[0].priceCents, 5500, 'shown as entered');
+  assert.equal((await call('PUT', '/api/admin/vat', { who: 'admin', body: { pricesIncludeVat: 'yes' } })).status, 400);
+  assert.equal((await call('PUT', '/api/admin/vat', { who: 'admin', body: { pricesIncludeVat: false } })).json.pricesIncludeVat, false);
   assert.equal((await call('PUT', '/api/admin/vat', { who: 'admin', body: { vatRatePercent: 15 } })).status, 200);
   assert.equal((await call('PUT', '/api/admin/vat', { who: 'admin', body: { vatRatePercent: 'x' } })).status, 400);
+});
+
+test('custom size rates, frames and extras can be edited by admins only', async () => {
+  const all = (await call('GET', '/api/admin/catalog', { who: 'admin' })).json;
+  const canvas = all.substrates.find((s) => s.code === 'canvas');
+  assert.equal(all.pricesIncludeVat, false);
+  assert.ok(all.customRates.some((r) => r.substrateId === canvas.id));
+
+  assert.ok([401, 403].includes((await call('PUT', '/api/admin/rates', { who: 'staff', body: { substrateId: canvas.id, perSqmCents: 1 } })).status));
+  assert.equal((await call('PUT', '/api/admin/rates', { body: { substrateId: canvas.id, perSqmCents: 1 } })).status, 401);
+  assert.equal((await call('PUT', '/api/admin/rates', { who: 'admin', body: { substrateId: canvas.id, perSqmCents: 300000, minCents: 50000, maxShortMm: 1000, maxLongMm: 900 } })).status, 400);
+  const saved = await call('PUT', '/api/admin/rates', { who: 'admin', body: { substrateId: canvas.id, perSqmCents: 300000, minCents: 50000, maxShortMm: 1000, maxLongMm: 2000 } });
+  assert.equal(saved.status, 200);
+  let pub = (await call('GET', '/api/catalog')).json;
+  assert.deepEqual(pub.customRates.find((r) => r.substrateId === canvas.id), { substrateId: canvas.id, perSqmCents: 345000, minCents: 57500, maxShortMm: 1000, maxLongMm: 2000 });
+
+  await call('PUT', '/api/admin/rates', { who: 'admin', body: { substrateId: canvas.id, perSqmCents: null } });
+  pub = (await call('GET', '/api/catalog')).json;
+  assert.ok(!pub.customRates.some((r) => r.substrateId === canvas.id), 'custom sizes switched off');
+  await call('PUT', '/api/admin/rates', { who: 'admin', body: { substrateId: canvas.id, perSqmCents: 250000 } });
+
+  const created = await call('POST', '/api/admin/addons', { who: 'admin', body: { kind: 'frame', code: 'frame_black', name: 'Black', unit: 'metre', priceCents: 99000 } });
+  assert.equal(created.status, 201);
+  assert.equal((await call('POST', '/api/admin/addons', { who: 'admin', body: { kind: 'frame', code: 'frame_black', name: 'x', unit: 'metre', priceCents: 1 } })).status, 409);
+  assert.equal((await call('POST', '/api/admin/addons', { who: 'admin', body: { kind: 'other', code: 'zz', name: 'x', unit: 'metre', priceCents: 1 } })).status, 400);
+  assert.equal((await call('POST', '/api/admin/addons', { who: 'admin', body: { kind: 'extra', code: 'zz', name: 'x', unit: 'yard', priceCents: 1 } })).status, 400);
+  const id = created.json.addon.id;
+  assert.equal((await call('PUT', `/api/admin/addons/${id}`, { who: 'admin', body: { priceCents: 120000, unit: 'item' } })).json.addon.priceCents, 120000);
+  pub = (await call('GET', '/api/catalog')).json;
+  assert.equal(pub.frames.find((f) => f.id === id).priceCents, 138000);
+  await call('PUT', `/api/admin/addons/${id}`, { who: 'admin', body: { active: false } });
+  pub = (await call('GET', '/api/catalog')).json;
+  assert.ok(!pub.frames.some((f) => f.id === id), 'hidden frames are not offered');
 });
 
 test('SD card import by upload goes into the active session', async () => {

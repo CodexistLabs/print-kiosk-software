@@ -23,6 +23,7 @@ function lineText(l) {
   if (l.category === 'large_format') parts.push(l.substrate_name);
   if (FILTER_NAMES[l.filter]) parts.push(FILTER_NAMES[l.filter]);
   if (l.fit === 'fit') parts.push('border');
+  if (l.addons) parts.push(l.addons);
   return parts.join(', ');
 }
 

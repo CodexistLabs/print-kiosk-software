@@ -1,5 +1,6 @@
 // Checkout: customer details, pickup slot, place order, confirmation.
 import { el, money } from './format.js';
+import { toQuoteItem } from './basket.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -88,7 +89,7 @@ export function createCheckout({ getShop, getLines, getTotals, onPlaced }) {
     submit.disabled = true;
     submit.textContent = 'Placing order...';
     try {
-      const items = getLines().map(({ photoId, productId, substrateId, filter, fit, quantity }) => ({ photoId, productId, substrateId, filter, fit, quantity }));
+      const items = getLines().map(toQuoteItem);
       const res = await fetch('/api/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

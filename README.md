@@ -4,7 +4,7 @@ In-studio photo print kiosk by Codexist Labs. Runs on a dedicated Windows PC in 
 
 ## Status
 
-Version 1.1.0 loads the EMK Links price list. Version 1.0.0 was the first production release and covers chunks 1 to 5: capture sessions and hot folder ingest; the client gallery with filters, print sizes, large format materials and live pricing; checkout with order numbers, print-ready files, a zip on the network share, the SAi hot folder and the order ticket; the staff admin screen with PIN login, prices, orders, settings, SD card import and photo printing; and hardening for the shop: HTTPS, POPIA retention, nightly backups, log files and a Windows installer that runs the kiosk at boot. See [ROADMAP.md](ROADMAP.md) for what comes next.
+Version 1.2.0 adds custom sizes, frames and extras, and a setting for prices entered excluding VAT. Version 1.1.0 loaded the EMK Links price list. Version 1.0.0 was the first production release and covers chunks 1 to 5: capture sessions and hot folder ingest; the client gallery with filters, print sizes, large format materials and live pricing; checkout with order numbers, print-ready files, a zip on the network share, the SAi hot folder and the order ticket; the staff admin screen with PIN login, prices, orders, settings, SD card import and photo printing; and hardening for the shop: HTTPS, POPIA retention, nightly backups, log files and a Windows installer that runs the kiosk at boot. See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## How capture works
 
@@ -66,7 +66,12 @@ Environment variables: `KIOSK_CONFIG`, `KIOSK_HOST`, `KIOSK_PORT`, `KIOSK_TLS_PA
 
 ## Catalog and prices
 
-On first start the kiosk creates the catalog from the EMK Links Size & Price Guide (December 2026), see `src/db/seed.js`. Sizes and materials that are not on the price board are created hidden and without prices. The jumbo price is still a placeholder. All prices are ZAR, VAT inclusive (15%). The catalog is only created on an empty database, so later price changes are made in the admin screen. Admins edit sizes, materials, prices and the VAT rate in Admin > Prices; changes show on the client screen straight away.
+On first start the kiosk creates the catalog from the EMK Links Size & Price Guide (December 2026), see `src/db/seed.js`. Sizes and materials that are not on the price board are created hidden and without prices. The jumbo price is still a placeholder. All prices are ZAR. The catalog is only created on an empty database, so later price changes are made in the admin screen. Admins edit sizes, materials, prices and the VAT rate in Admin > Prices; changes show on the client screen straight away.
+
+- **VAT.** Admin > Prices > "Prices are entered" says whether stored prices exclude or include VAT. New installs start on "excluding VAT" (the EMK Links board). Databases from before 1.2.0 stay on "including VAT". The client screen, quotes, orders and tickets always show the VAT-inclusive price, as South African consumer law requires.
+- **Custom sizes.** A material with a rate per m² can be ordered at any size within its limits (default 130 x 300 cm, set for the HP Latex 110). Price = rate x area, rounded up to the next rand, but never less than the minimum charge or the cheapest fixed size on that material that the custom size fits inside.
+- **Frames and extras.** One frame and any number of extras per print, each charged per item, per metre of frame (the print's perimeter) or per m² of the print. Extras can require a frame (for example glass). Frame tiers Lime to Red are seeded per metre; glass per m².
+- The same price rules run on the client screen and the server (`public/js/price-rules.js`); only the server's quote is trusted.
 
 ## API
 
@@ -75,7 +80,7 @@ Client screen, no login. Only photos from the active session are visible.
 - `GET /api/gallery`, `GET /api/events` (live updates)
 - `GET /media/thumbs/:id`, `GET /media/previews/:id`, both accept `?filter=bw|sepia|warm|cool|vivid`
 - `GET /api/catalog`: sizes, materials, prices, filters, VAT rate
-- `POST /api/quote` with `{ "items": [{ "photoId", "productId", "substrateId", "quantity", "filter", "fit" }] }`
+- `POST /api/quote` with `{ "items": [{ "photoId", "productId" or "custom": { "widthMm", "heightMm" }, "substrateId", "frameId"?, "extraIds"?: [], "quantity", "filter", "fit" }] }`
 - `POST /api/orders` with `{ "requestId", "customer": { "name", "phone", "pickupAt" }, "items": [...] }`
 
 Staff auth:
@@ -98,7 +103,9 @@ Admin:
 
 - `GET /api/admin/settings`, `PUT /api/admin/settings`, `POST /api/admin/settings/test-folder`
 - `GET /api/admin/catalog`, `POST`/`PUT /api/admin/products[/:id]`, `POST`/`PUT /api/admin/substrates[/:id]`
-- `PUT /api/admin/prices` with `{ "productId", "substrateId", "priceCents" }` (`null` removes the price), `PUT /api/admin/vat`
+- `PUT /api/admin/prices` with `{ "productId", "substrateId", "priceCents" }` (`null` removes the price), `PUT /api/admin/vat` with `{ "vatRatePercent"?, "pricesIncludeVat"? }`
+- `PUT /api/admin/rates` with `{ "substrateId", "perSqmCents" (null switches custom sizes off), "minCents", "maxShortMm", "maxLongMm" }`
+- `POST /api/admin/addons` with `{ "kind": "frame"|"extra", "code", "name", "unit": "item"|"metre"|"sqm", "priceCents", "needsFrame"? }`, `PUT /api/admin/addons/:id`
 - `GET /api/admin/users`, `POST /api/admin/users`, `PUT /api/admin/users/:id`, `PUT /api/admin/users/:id/pin`
 - `GET /api/admin/system` (version, disk, backups, retention), `POST /api/admin/backup`, `POST /api/admin/retention/run`
 

@@ -24,6 +24,7 @@ function staffLine(l) {
   return {
     lineNo: l.line_no, photoId: l.photo_id, photoName: l.photo_name, productName: l.product_name, category: l.category,
     substrateName: l.substrate_name, filter: l.filter, fit: l.fit, quantity: l.quantity, unitCents: l.unit_cents, lineCents: l.line_cents,
+    widthMm: l.width_mm, heightMm: l.height_mm, addons: l.addons,
     thumbUrl: l.photo_id ? `/media/thumbs/${l.photo_id}?filter=${l.filter}` : null,
   };
 }
@@ -216,7 +217,7 @@ export function createStaffRoutes(ctx) {
       }
       if (m === 'POST' && p === '/api/admin/retention/run') return sendJson(res, 200, { result: await ctx.maintenance.runRetention() });
 
-      if (m === 'GET' && p === '/api/admin/catalog') return sendJson(res, 200, { ...catalogAdmin.all(), vatRatePercent: ctx.catalog.vatRatePercent() });
+      if (m === 'GET' && p === '/api/admin/catalog') return sendJson(res, 200, { ...catalogAdmin.all(), vatRatePercent: ctx.catalog.vatRatePercent(), pricesIncludeVat: ctx.catalog.pricesIncludeVat() });
       if (m === 'POST' && p === '/api/admin/products') return sendJson(res, 201, { product: catalogAdmin.createProduct(await readJson(req)) });
       if (m === 'PUT' && (match = /^\/api\/admin\/products\/([^/]+)$/.exec(p))) {
         return sendJson(res, 200, { product: catalogAdmin.updateProduct(parseId(match[1]), await readJson(req)) });
@@ -231,7 +232,17 @@ export function createStaffRoutes(ctx) {
       }
       if (m === 'PUT' && p === '/api/admin/vat') {
         const body = await readJson(req);
-        return sendJson(res, 200, { vatRatePercent: catalogAdmin.setVatRate(body.vatRatePercent) });
+        if (body.vatRatePercent !== undefined) catalogAdmin.setVatRate(body.vatRatePercent);
+        if (body.pricesIncludeVat !== undefined) catalogAdmin.setPricesIncludeVat(body.pricesIncludeVat);
+        return sendJson(res, 200, { vatRatePercent: ctx.catalog.vatRatePercent(), pricesIncludeVat: ctx.catalog.pricesIncludeVat() });
+      }
+      if (m === 'PUT' && p === '/api/admin/rates') {
+        const body = await readJson(req);
+        return sendJson(res, 200, { rate: catalogAdmin.setRate({ ...body, substrateId: intField(body, 'substrateId') }) });
+      }
+      if (m === 'POST' && p === '/api/admin/addons') return sendJson(res, 201, { addon: catalogAdmin.createAddon(await readJson(req)) });
+      if (m === 'PUT' && (match = /^\/api\/admin\/addons\/([^/]+)$/.exec(p))) {
+        return sendJson(res, 200, { addon: catalogAdmin.updateAddon(parseId(match[1]), await readJson(req)) });
       }
 
       if (m === 'GET' && p === '/api/admin/users') return sendJson(res, 200, { users: staff.list() });

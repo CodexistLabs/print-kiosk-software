@@ -11,6 +11,7 @@ let photo;
 let catalog;
 const byCode = (code) => catalog.products.find((p) => p.code === code);
 const sub = (code) => catalog.substrates.find((s) => s.code === code);
+const incl = (exCents) => Math.round(exCents * 1.15); // seeded prices are ex VAT
 
 before(async () => {
   env = await makeEnv();
@@ -20,21 +21,25 @@ before(async () => {
 });
 after(async () => { await env.cleanup(); });
 
-test('catalog follows the EMK Links price list', () => {
+test('catalog follows the EMK Links price list, shown including VAT', () => {
   const standard = catalog.products.filter((p) => p.category === 'standard').map((p) => p.code);
   assert.deepEqual(standard, ['jumbo', 'a5', 'a4', 'a3'], 'sizes not on the board are hidden');
   const price = (code, s) => byCode(code)?.prices.find((p) => p.substrateId === sub(s)?.id)?.priceCents ?? null;
-  assert.equal(price('a5', 'photo_paper'), 35000);
-  assert.equal(price('a4', 'photo_paper'), 45000);
-  assert.equal(price('a3', 'photo_paper'), 65000);
-  assert.equal(price('lf_a2', 'photo_paper'), 75000);
-  assert.equal(price('lf_a1', 'photo_paper'), 90000);
-  assert.equal(price('lf_a0', 'photo_paper'), 150000);
-  assert.deepEqual(['lf_a5', 'lf_a4', 'lf_a3', 'lf_a2', 'lf_a1', 'lf_a0'].map((c) => price(c, 'canvas')), [65000, 85000, 110000, 130000, 205000, 350000]);
+  assert.equal(price('a5', 'photo_paper'), incl(35000));
+  assert.equal(price('a4', 'photo_paper'), incl(45000));
+  assert.equal(price('a3', 'photo_paper'), incl(65000));
+  assert.equal(price('lf_a2', 'photo_paper'), incl(75000));
+  assert.equal(price('lf_a1', 'photo_paper'), incl(90000));
+  assert.equal(price('lf_a0', 'photo_paper'), incl(150000));
+  assert.deepEqual(['lf_a5', 'lf_a4', 'lf_a3', 'lf_a2', 'lf_a1', 'lf_a0'].map((c) => price(c, 'canvas')), [65000, 85000, 110000, 130000, 205000, 350000].map(incl));
   assert.equal(price('lf_a3', 'photo_paper'), null, 'A3 to A5 photo prints are standard prints');
   assert.deepEqual(catalog.substrates.map((s) => s.code), ['photo_paper', 'canvas'], 'unpriced materials are hidden');
   assert.equal(byCode('lf_60x90'), undefined);
   assert.equal(catalog.vatRatePercent, 15);
+  assert.deepEqual(catalog.frames.map((f) => f.name), ['Lime', 'Pink', 'Purple', 'Blue', 'Green', 'Red']);
+  assert.equal(catalog.frames[0].priceCents, incl(130000));
+  assert.deepEqual(catalog.extras.map((x) => x.code), ['clear_glass', 'art_glass']);
+  assert.deepEqual(catalog.customRates.map((r) => r.perSqmCents), [incl(150000), incl(250000)]);
 });
 
 test('quote totals lines and splits out VAT', () => {
@@ -42,9 +47,9 @@ test('quote totals lines and splits out VAT', () => {
     { photoId: photo.id, productId: byCode('jumbo').id, substrateId: sub('photo_paper').id, quantity: 3 },
     { photoId: photo.id, productId: byCode('a4').id, substrateId: sub('photo_paper').id, quantity: 1, filter: 'bw', fit: 'fit' },
   ], { sessionId: session.id });
-  assert.equal(q.totalCents, 3 * 800 + 45000);
+  assert.equal(q.totalCents, 3 * incl(800) + incl(45000));
   assert.equal(q.itemCount, 4);
-  assert.equal(q.vatCents, vatPortion(47400, 15));
+  assert.equal(q.vatCents, vatPortion(3 * incl(800) + incl(45000), 15));
   assert.equal(q.vatCents + q.exVatCents, q.totalCents);
   assert.equal(q.lines[1].filter, 'bw');
 });
@@ -103,4 +108,68 @@ test('black and white output has no colour', async () => {
   const input = await makeJpeg(32, 32, { r: 255, g: 0, b: 0 });
   const { data } = await applyFilter(sharp(input), 'bw').raw().toBuffer({ resolveWithObject: true });
   assert.ok(Math.abs(data[0] - data[1]) <= 2 && Math.abs(data[1] - data[2]) <= 2);
+});
+
+const line = (extra) => ({ photoId: photo.id, substrateId: sub('canvas').id, quantity: 1, ...extra });
+const quoteOne = (extra) => env.pricing.quote([line(extra)], { sessionId: session.id }).lines[0];
+
+test('custom sizes use the per m2 rate', () => {
+  const l = quoteOne({ custom: { widthMm: 1100, heightMm: 1200 } });
+  assert.equal(l.unitCents, Math.ceil((1.32 * incl(250000)) / 100) * 100);
+  assert.equal(l.productName, 'Custom 110 x 120 cm');
+  assert.equal(l.productCode, 'custom');
+  assert.equal(l.category, 'large_format');
+});
+
+test('a custom size never costs less than the fixed size it fits inside', () => {
+  const l = quoteOne({ custom: { widthMm: 400, heightMm: 500 } });
+  assert.equal(l.unitCents, incl(130000), 'charged as canvas A2');
+});
+
+test('custom sizes outside the limits, or on materials without a rate, are refused', () => {
+  assert.throws(() => quoteOne({ custom: { widthMm: 1400, heightMm: 1400 } }), /largest custom size/);
+  assert.throws(() => quoteOne({ custom: { widthMm: 50, heightMm: 400 } }), /smallest custom side/);
+  assert.throws(() => quoteOne({ custom: { widthMm: 400.5, heightMm: 400 } }), /whole millimetres/);
+  assert.throws(() => quoteOne({ productId: byCode('lf_a1').id, custom: { widthMm: 400, heightMm: 400 } }), /not both/);
+  env.db.prepare('DELETE FROM substrate_rates WHERE substrate_id = ?').run(sub('canvas').id);
+  try {
+    assert.throws(() => quoteOne({ custom: { widthMm: 400, heightMm: 500 } }), /not available/);
+  } finally {
+    env.db.prepare('INSERT INTO substrate_rates (substrate_id, per_sqm_cents) VALUES (?, 250000)').run(sub('canvas').id);
+  }
+});
+
+test('frames are charged per metre of perimeter, extras per m2', () => {
+  const a4 = byCode('a4');
+  const lime = catalog.frames.find((f) => f.name === 'Lime');
+  const glass = catalog.extras.find((x) => x.code === 'clear_glass');
+  const roundUp = (c) => Math.ceil(c / 100 - 1e-9) * 100;
+  const frameCents = roundUp(incl(130000) * 1.014); // 2 x (210 + 297) mm
+  const glassCents = roundUp(incl(160000) * 0.06237); // 210 x 297 mm
+  const l = env.pricing.quote([{ photoId: photo.id, productId: a4.id, substrateId: sub('photo_paper').id, quantity: 2, frameId: lime.id, extraIds: [glass.id] }], { sessionId: session.id }).lines[0];
+  assert.equal(l.frameCents, frameCents);
+  assert.equal(l.extrasCents, glassCents);
+  assert.equal(l.unitCents, incl(45000) + frameCents + glassCents);
+  assert.equal(l.lineCents, l.unitCents * 2);
+  assert.equal(l.addons, 'Frame: Lime; Clear glass');
+});
+
+test('frame and extra rules are enforced', () => {
+  const a4 = { productId: byCode('a4').id, substrateId: sub('photo_paper').id };
+  const glass = catalog.extras.find((x) => x.code === 'clear_glass');
+  assert.throws(() => quoteOne({ ...a4, extraIds: [glass.id] }), /needs a frame/);
+  assert.throws(() => quoteOne({ ...a4, frameId: glass.id }), /frame is not available/);
+  assert.throws(() => quoteOne({ ...a4, frameId: catalog.frames[0].id, extraIds: [glass.id, glass.id] }), /duplicates/);
+  assert.throws(() => quoteOne({ ...a4, extraIds: [999] }), /not available/);
+  assert.throws(() => quoteOne({ ...a4, extraIds: 'x' }), /extraIds is invalid/);
+});
+
+test('prices entered including VAT are shown as entered', () => {
+  env.db.prepare("UPDATE settings SET value = '1' WHERE key = 'prices_include_vat'").run();
+  try {
+    const a4 = env.catalog.publicCatalog().products.find((p) => p.code === 'a4');
+    assert.equal(a4.prices[0].priceCents, 45000);
+  } finally {
+    env.db.prepare("UPDATE settings SET value = '0' WHERE key = 'prices_include_vat'").run();
+  }
 });
