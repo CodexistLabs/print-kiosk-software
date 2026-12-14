@@ -33,13 +33,13 @@ test('catalog follows the EMK Links price list, shown including VAT', () => {
   assert.equal(price('lf_a0', 'photo_paper'), incl(150000));
   assert.deepEqual(['lf_a5', 'lf_a4', 'lf_a3', 'lf_a2', 'lf_a1', 'lf_a0'].map((c) => price(c, 'canvas')), [65000, 85000, 110000, 130000, 205000, 350000].map(incl));
   assert.equal(price('lf_a3', 'photo_paper'), null, 'A3 to A5 photo prints are standard prints');
-  assert.deepEqual(catalog.substrates.map((s) => s.code), ['photo_paper', 'canvas'], 'unpriced materials are hidden');
+  assert.deepEqual(catalog.substrates.map((s) => s.code), ['photo_paper', 'canvas', 'glass'], 'unpriced materials are hidden');
   assert.equal(byCode('lf_60x90'), undefined);
   assert.equal(catalog.vatRatePercent, 15);
   assert.deepEqual(catalog.frames.map((f) => f.name), ['Lime', 'Pink', 'Purple', 'Blue', 'Green', 'Red']);
   assert.equal(catalog.frames[0].priceCents, incl(130000));
   assert.deepEqual(catalog.extras.map((x) => x.code), ['clear_glass', 'art_glass']);
-  assert.deepEqual(catalog.customRates.map((r) => r.perSqmCents), [incl(150000), incl(250000)]);
+  assert.deepEqual(catalog.customRates.map((r) => r.perSqmCents), [incl(150000), incl(250000), incl(1250000)]);
 });
 
 test('quote totals lines and splits out VAT', () => {
@@ -172,4 +172,12 @@ test('prices entered including VAT are shown as entered', () => {
   } finally {
     env.db.prepare("UPDATE settings SET value = '0' WHERE key = 'prices_include_vat'").run();
   }
+});
+
+test('glass print is sold in custom sizes at R12,500 per m2 ex VAT', () => {
+  const glass = sub('glass');
+  assert.equal(glass.name, 'Glass print');
+  assert.ok(!catalog.products.some((p) => p.prices.some((x) => x.substrateId === glass.id)), 'no fixed glass sizes');
+  const l = env.pricing.quote([{ photoId: photo.id, substrateId: glass.id, custom: { widthMm: 600, heightMm: 900 }, quantity: 1 }], { sessionId: session.id }).lines[0];
+  assert.equal(l.unitCents, Math.ceil((0.54 * incl(1250000)) / 100) * 100);
 });

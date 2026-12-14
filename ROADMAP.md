@@ -35,13 +35,12 @@
 
 ## 1.2.0: VAT basis, custom sizes, frames and extras - done
 - Prices entered ex or incl VAT, client always sees incl VAT.
-- Custom sizes per m² with limits and a price floor.
+- Custom sizes per m² with limits and a price floor, including glass print (R12,500/m²).
 - Frames per metre, extras per item/metre/m².
 
 ## Next (waiting on the shop)
 - Canvas bar depth (25, 35, 50 mm) as a choice, once the shop says which depth the canvas prices include.
 - Jumbo price, matt board and stand-off set pricing, wallpaper rate.
-- Glass print (R12,500) as a custom-size material once its unit is confirmed.
 - Quote-only items (mirrors, boxing, graphic design) shown as "staff will confirm the price".
 
 ## Later

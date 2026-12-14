@@ -156,6 +156,7 @@ function setCategory(category) {
   if (!current || current.category !== category || priceOf(current, e.substrateId) === null) {
     e.productId = products.find((p) => priceOf(p, e.substrateId) !== null)?.id;
   }
+  if (category === 'large_format' && !e.productId && rateOf(e.substrateId)) e.useCustom = true;
   renderEditor();
 }
 
@@ -197,6 +198,7 @@ function renderEditor() {
       e.substrateId = s.id;
       if (e.useCustom && !rateOf(s.id)) e.useCustom = false;
       if (priceOf(product(e.productId), s.id) === null) e.productId = lfProducts.find((x) => priceOf(x, s.id) !== null)?.id;
+      if (!e.productId && rateOf(s.id)) e.useCustom = true; // custom-size-only material, e.g. glass print
       renderEditor();
     }, { title: s.description ?? '' })));
   }

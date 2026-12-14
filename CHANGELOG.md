@@ -6,7 +6,8 @@ All notable changes to this project are documented here. Versions follow semanti
 
 ### Added
 - VAT basis setting in Admin > Prices: prices are entered excluding or including VAT. The client screen, quotes, orders and tickets always show the VAT-inclusive price. New installs start on excluding VAT, as the shop says the EMK Links board is ex VAT (still being double-checked). Databases from before 1.2.0 keep including VAT.
-- Custom sizes for large format: clients type a width and height in cm for any material with a rate per m². Seeded rates: photo paper R1,500/m², canvas R2,500/m² (ex VAT), up to 130 x 300 cm. The price is never below the material's minimum charge or the cheapest fixed size the custom size fits inside.
+- Custom sizes for large format: clients type a width and height in cm for any material with a rate per m². Seeded rates: photo paper R1,500/m², canvas R2,500/m², glass print R12,500/m² (ex VAT), up to 130 x 300 cm.
+- Glass print is now on sale, in custom sizes only (the size box opens straight away when a client picks it). The price is never below the material's minimum charge or the cheapest fixed size the custom size fits inside.
 - Frames (one per print) priced per metre of the print's perimeter: Lime R1,300, Pink R1,650, Purple R2,000, Blue R2,300, Green R3,000, Red R3,800 per metre (ex VAT).
 - Extras per print, priced per item, per metre or per m², optionally only with a frame: clear glass R1,600/m² and art glass R3,500/m² (need a frame). Matt board and stand-off set are created hidden until their pricing is confirmed.
 - Admin > Prices: custom size rates and limits per material, frames and extras table (name, charge unit, price, needs frame, on sale) and an add form.

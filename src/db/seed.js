@@ -10,8 +10,9 @@ export const PRICE_LIST = 'EMK Links Size & Price Guide, December 2026 (ex VAT)'
 export const SEED_SUBSTRATES = [
   { code: 'photo_paper', name: 'Photo paper', description: 'Photo paper print' },
   { code: 'canvas', name: 'Canvas', description: 'Canvas print, stretched on a wooden frame' },
-  // Not on the board as a print price per size. Kept hidden until the shop confirms how to price them.
-  { code: 'glass', name: 'Glass', description: 'Printed glass with wall mount', active: false },
+  // Glass print is sold in custom sizes only, at R12,500 per m2 (see SEED_RATES).
+  { code: 'glass', name: 'Glass print', description: 'Photo printed on glass, made to your size' },
+  // Not on the board. Kept hidden until the shop confirms how to price them.
   { code: 'metal', name: 'Metal', description: 'Brushed aluminium panel', active: false },
   { code: 'textured_wallpaper', name: 'Textured wallpaper', description: 'Textured wall covering', active: false },
   { code: 'vinyl', name: 'Vinyl', description: 'Self-adhesive vinyl', active: false },
@@ -48,6 +49,7 @@ export const SEED_PRODUCTS = [
 export const SEED_RATES = [
   { substrate: 'photo_paper', perSqm: 150000, min: 0, maxShort: 1300, maxLong: 3000 },
   { substrate: 'canvas', perSqm: 250000, min: 0, maxShort: 1300, maxLong: 3000 },
+  { substrate: 'glass', perSqm: 1250000, min: 0, maxShort: 1300, maxLong: 3000 },
 ];
 
 // Frames are priced per metre of frame (the print's perimeter). Extras per item or per m2.
