@@ -4,7 +4,7 @@ In-studio photo print kiosk by Codexist Labs. Runs on a dedicated Windows PC in 
 
 ## Status
 
-Version 1.0.0 is the first production release and covers chunks 1 to 5: capture sessions and hot folder ingest; the client gallery with filters, print sizes, large format materials and live pricing; checkout with order numbers, print-ready files, a zip on the network share, the SAi hot folder and the order ticket; the staff admin screen with PIN login, prices, orders, settings, SD card import and photo printing; and hardening for the shop: HTTPS, POPIA retention, nightly backups, log files and a Windows installer that runs the kiosk at boot. See [ROADMAP.md](ROADMAP.md) for what comes next.
+Version 1.1.0 loads the EMK Links price list. Version 1.0.0 was the first production release and covers chunks 1 to 5: capture sessions and hot folder ingest; the client gallery with filters, print sizes, large format materials and live pricing; checkout with order numbers, print-ready files, a zip on the network share, the SAi hot folder and the order ticket; the staff admin screen with PIN login, prices, orders, settings, SD card import and photo printing; and hardening for the shop: HTTPS, POPIA retention, nightly backups, log files and a Windows installer that runs the kiosk at boot. See [ROADMAP.md](ROADMAP.md) for what comes next.
 
 ## How capture works
 
@@ -66,7 +66,7 @@ Environment variables: `KIOSK_CONFIG`, `KIOSK_HOST`, `KIOSK_PORT`, `KIOSK_TLS_PA
 
 ## Catalog and prices
 
-On first start the kiosk creates a placeholder catalog with example prices. All prices are ZAR, VAT inclusive (15%). Admins edit sizes, materials, prices and the VAT rate in Admin > Prices; changes show on the client screen straight away.
+On first start the kiosk creates the catalog from the EMK Links Size & Price Guide (December 2026), see `src/db/seed.js`. Sizes and materials that are not on the price board are created hidden and without prices. The jumbo price is still a placeholder. All prices are ZAR, VAT inclusive (15%). The catalog is only created on an empty database, so later price changes are made in the admin screen. Admins edit sizes, materials, prices and the VAT rate in Admin > Prices; changes show on the client screen straight away.
 
 ## API
 
